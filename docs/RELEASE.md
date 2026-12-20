@@ -10,7 +10,20 @@ bash scripts/build.sh
 bash scripts/smoke.sh
 ```
 
-测试只向临时回环服务发固定例句。完成编译后可在交互式 Mac 上运行 `.build/regression --native` 验证 Vision、临时钥匙串读写清理及语言包状态，再运行 `.build/regression --panel` 验证输入焦点、系统翻译或缺包提示、固定与收起。后者仅渲染固定例句的测试浮窗到 `.build/input-test.png`。构建产物在 dist/Yique.app，使用临时签名。冒烟测试会启动应用、显示菜单栏与输入窗并退出，不注册快捷键。调试时在访达中双击应用，首次试译后根据需要开启系统权限。移动或重签应用后可能需要重新授权。
+测试只向临时回环服务发固定例句。完成编译后可在交互式 Mac 上运行 `.build/regression --native` 验证 Vision、临时钥匙串读写清理及语言包状态，再运行 `.build/regression --panel` 验证输入焦点、系统翻译或缺包提示、固定与收起。后者仅渲染固定例句的测试浮窗到 `.build/input-test.png`。构建产物在 dist/Yique.app，使用临时签名。冒烟测试会启动应用、显示菜单栏与输入窗、检查首次打开和重开设置后退出，不注册快捷键。调试时在访达中双击应用，首次试译后根据需要开启系统权限。移动或重签应用后可能需要重新授权。
+
+## 交互式 Mac 验收
+
+先运行 `bash scripts/test.sh` 编译回归程序并检查回环服务和跨进程快捷键。以下两组另需可见的图形会话和已安装的 Apple 中英语言包。
+
+```sh
+python3 Tests/mock.py --desktop
+python3 Tests/mock.py --editor
+```
+
+桌面测试覆盖五个设置页、Apple 互译、四角定位、截图与对比。录屏权限按启动进程独立判断。无权限时明确跳过截图用例，有权限时 ScreenCaptureKit 仅包含测试窗口，使用私有剪贴板。编辑器测试通过辅助功能接口操作同一测试进程的两个 NSTextView 和密码框，运行时请保持测试窗口在前台。模型响应来自临时回环服务。测试程序只允许访问自己的编辑控件，跨应用仍需使用正式应用单独确认。
+
+在 main 推送和手动构建时，独立 macOS runner 运行 `scripts/brew-rehearsal.sh`，使用同一份源码构造 0.0.0 测试前版和当前版本，从临时 tap 安装、升级并卸载。Formula 的测试检查签名、图标、版本及可执行文件。图形冒烟在 Homebrew 测试沙盒外单独执行。脚本只用于一次性 CI 环境，不能在个人机器上清理现有安装。
 
 ## 发布顺序
 

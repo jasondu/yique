@@ -25,6 +25,15 @@ class Mock(BaseHTTPRequestHandler):
             assert "Authorization" not in self.headers
             model = data["model"]
             calls[model] += 1
+            if model == "second":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                self.wfile.write(b'data: {"choices":[{"delta":{"content":"sec"}}]}\n\n')
+                self.wfile.flush()
+                time.sleep(0.9)
+                self.wfile.write(b'data: {"choices":[{"delta":{"content":"ond"}}]}\n\ndata: [DONE]\n\n')
+                return
             if model == "slow" and calls[model] == 1:
                 time.sleep(0.4)
                 self.send_error(429)
@@ -62,12 +71,15 @@ class Mock(BaseHTTPRequestHandler):
 with ThreadingHTTPServer(("127.0.0.1", 0), Mock) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     desktop = "--desktop" in sys.argv
-    args = ["--desktop"] if desktop else []
+    editor = "--editor" in sys.argv
+    args = ["--desktop"] if desktop else (["--editor"] if editor else [])
     subprocess.run([".build/regression", *args, str(server.server_port)], timeout=90, check=True)
     server.shutdown()
 assert not errors, errors
 expected = Counter(sse=1, slow=2)
-if not desktop:
+if editor:
+    expected = Counter(first=1, second=1)
+elif not desktop:
     expected.update(broken=1, auth=1, redirect=1, cancel=1, timeout=1)
 assert calls == expected, calls
 print("PASS  loopback request bodies and exact per-model request counts", dict(calls))

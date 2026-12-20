@@ -29,9 +29,17 @@ struct Selection {
 
     static func focused() throws -> (pid_t,AXUIElement,AXUIElement) {
         guard !IsSecureEventInputEnabled() else { throw Problem("安全输入中，已停用取词和替换") }
+        #if TESTING
+        // AX permits reading the process's own test controls. Never inspect another app in tests.
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() else {
+            throw Problem("测试窗口不在前台")
+        }
+        let app = NSRunningApplication.current
+        #else
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication else {
             throw Problem("请在系统设置中允许辅助功能")
         }
+        #endif
         let ref = AXUIElementCreateApplication(app.processIdentifier)
         guard let field = element(ref,kAXFocusedUIElementAttribute) else { throw Problem("无法读取选区，请尝试截图翻译") }
         var node: AXUIElement? = field

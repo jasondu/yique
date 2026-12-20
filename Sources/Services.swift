@@ -54,6 +54,23 @@ enum Vault {
         value = next
         changed?()
     }
+    func saveScene(_ draft: SceneConfig, template: Prompt, copy: Bool) throws -> (SceneConfig,Prompt) {
+        var scene = draft
+        var prompt = template
+        guard !scene.name.clean.isEmpty, !prompt.name.clean.isEmpty else { throw Problem("请填写场景和模板名称") }
+        if copy || !value.prompts.contains(prompt) { prompt.id = UUID().uuidString }
+        if copy { prompt.name += " 副本" }
+        scene.prompt = prompt.id
+        if scene.follow { scene.ids = [] }
+        // Validate the final binding, including the new identity of a copied prompt.
+        _ = try value.resolve(scene,prompt:prompt)
+        update {
+            if !$0.prompts.contains(prompt) { $0.prompts.append(prompt) }
+            if let index = $0.scenes.firstIndex(where:{ $0.id == scene.id }) { $0.scenes[index] = scene }
+            else { $0.scenes.append(scene) }
+        }
+        return (scene,prompt)
+    }
     func save(_ draft: Model, key: String, clear: Bool = false, delete: Bool = false) throws {
         let previous = value.models.first { $0.id == draft.id }
         guard !draft.local else { throw Problem("内置模型不可修改") }

@@ -218,16 +218,9 @@ struct SceneSettings: View {
     }
     func save(copy: Bool) {
         do {
-            _ = try checked()
-            if copy || !store.value.prompts.contains(prompt) { prompt.id = UUID().uuidString }
-            if copy { prompt.name += " 副本" }
-            draft.prompt = prompt.id
-            if draft.follow { draft.ids = [] }
-            store.update {
-                if !$0.prompts.contains(prompt) { $0.prompts.append(prompt) }
-                if let i = $0.scenes.firstIndex(where:{ $0.id == draft.id }) { $0.scenes[i] = draft }
-                else { $0.scenes.append(draft) }
-            }
+            let saved = try store.saveScene(draft,template:prompt,copy:copy)
+            draft = saved.0
+            prompt = saved.1
             savedScene = draft
             savedPrompt = prompt
             status = "已保存"

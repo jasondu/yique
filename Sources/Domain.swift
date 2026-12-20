@@ -168,7 +168,7 @@ struct Preferences: Codable {
         let list = try ids.map { id in
             guard let m = models.first(where: { $0.id == id && $0.enabled }) else { throw Problem("模型已删除或停用，请在设置中重新绑定") }
             try m.validate()
-            if m.local && template != Prompt.defaults[0] { throw Problem("Apple 不支持自定义提示词。请更换模型或恢复普通翻译。") }
+            if m.local && !template.body.identical(Prompt.defaults[0].body) { throw Problem("Apple 不支持自定义提示词。请更换模型或恢复普通翻译。") }
             return m
         }
         return (list,template)

@@ -16,7 +16,7 @@ import AppKit
         throw Problem("Timed out waiting for card")
     }
     @MainActor static func main() async throws {
-        if CommandLine.arguments.contains("--desktop") {
+        if CommandLine.arguments.contains("--desktop") || CommandLine.arguments.contains("--editor") {
             desktop()
             return
         }
@@ -79,6 +79,25 @@ import AppKit
         check((try? config.resolve(fixed)) == nil,"disabled target fails closed")
         config.models.removeLast()
         check((try? config.resolve(fixed)) == nil,"deleted target fails closed")
+        let copied = try store.saveScene(store.value.scenes[0],template:prompt,copy:true)
+        let restarted = Store(defaults:defaults)
+        check(try restarted.value.resolve(copied.0).1 == copied.1 && copied.1.id != prompt.id,
+              "copied plain template still works on Apple after restart")
+        let custom = Prompt(name:"custom",body:"Technical: {{text}}")
+        check((try? restarted.saveScene(copied.0,template:custom,copy:false)) == nil,
+              "incompatible edits do not replace the saved binding")
+        var pinned = SceneConfig(name:"editor",ids:[a.id])
+        let savedScene = try restarted.saveScene(pinned,template:custom,copy:false)
+        check(restarted.value.affected(a.id).contains("editor"),"settings list affected scenes")
+        try restarted.save(a,key:"",delete:true)
+        check((try? restarted.value.resolve(savedScene.0)) == nil,"deleted model suspends the saved scene")
+        pinned.ids = [b.id]
+        let rebound = try restarted.saveScene(pinned,template:custom,copy:false)
+        check(try restarted.value.resolve(rebound.0).0 == [b],"rebind before next request")
+        restarted.update { $0.active = pinned.id }
+        let firstRead = Session(.read,restarted)
+        firstRead.override = ["apple"]
+        check(Session(.read,restarted).ids == [b.id],"temporary override ends with first selection")
         let original = Snapshot(pid:1,title:"A",range:NSRange(location:2,length:1),selection:"x",value:"a x")
         for other in [Snapshot(pid:2,title:"A",range:original.range,selection:"x",value:"a x"),
                       Snapshot(pid:1,title:"B",range:original.range,selection:"x",value:"a x"),

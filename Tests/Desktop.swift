@@ -42,7 +42,8 @@ extension Regression {
         DispatchQueue.main.async {
             Task { @MainActor in
                 do {
-                    try await desktopChecks()
+                    if CommandLine.arguments.contains("--editor") { try await editorChecks() }
+                    else { try await desktopChecks() }
                     print("Passed \(passed) desktop checks")
                     application.terminate(nil)
                 } catch {
