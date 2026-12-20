@@ -56,7 +56,7 @@ struct PermissionsView: View {
             Section("辅助功能 · \(ax ? "已授权" : "未授权")") {
                 Text("用于读取选中文字和确认后替换。输入翻译无需此权限。")
                 if !ax {
-                    Text("若已开启仍显示未授权，请从辅助功能列表移除旧版译雀，重新添加当前应用。")
+                    Text("若已开启，请先退出并重新打开译雀。重启应用后仍未授权，再从辅助功能列表移除旧版，按下方路径添加当前应用。")
                     Text(Bundle.main.bundlePath).font(.caption).textSelection(.enabled)
                 }
                 Button("打开辅助功能设置") {
