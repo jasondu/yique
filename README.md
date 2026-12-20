@@ -4,7 +4,7 @@
 
 在 Mac 上读到外语，选中就能翻译。遇到选不中的图片，框一下也能读。写消息时，可以在发送前把中文换成英文。
 
-**项目状态**  ·  0.1.0 开发版 · macOS 15+ · Apple Silicon 优先。尚未正式发布。
+**译雀 v0.1.0** · macOS 15+ · Apple Silicon 优先。提供源码构建，暂不提供公证 DMG。
 
 ## 三个最常用的动作
 
@@ -53,4 +53,4 @@ bash scripts/smoke.sh
 - [产品需求与验收场景](docs/PRD.md)  ·  谁会用、怎样使用、首版边界和待确认事项
 - [技术与发布方案](docs/DELIVERY.md)  ·  Mac 集成、测试、Homebrew 安装和 GitHub Actions 发布
 
-项目仓库为 [jasondu/yique](https://github.com/jasondu/yique)。安装命令会在干净环境验证通过后加入本页。
+项目仓库为 [jasondu/yique](https://github.com/jasondu/yique)。安装渠道与校验和见 [GitHub Releases](https://github.com/jasondu/yique/releases)。

@@ -62,7 +62,7 @@ python3 -m http.server 48723 --bind 127.0.0.1 --directory Tests/Fixture/browser
 1. 修改 VERSION 和 docs/KNOWN_ISSUES.md，经 main 检查通过后，由维护者为该提交推送同版本 vX.Y.Z 标签。工作流会检查标签、main 祖先关系、测试和启动情况。手动 Mac 工作流可以指定提交，只上传内部包。
 2. 默认生成源码归档、BUILD.txt、SHA256SUMS 和 GitHub Release 草稿。核对提交、架构、最低系统、校验和与实机验收记录后，维护者在 GitHub 发布草稿。保留已发布资产，禁止覆盖。
 3. 发布事件启动 Homebrew 工作流，核验已发布源码与清单，渲染 Formula/yique.rb.in 为 Formula/yique.rb。在干净的 macOS runner 上测试源码安装、启动和卸载。存在旧 Formula 时额外测试升级。通过后创建分支和 PR，需在仓库 Actions 设置允许 GitHub Actions 创建 PR。若此选项关闭，检查已推送分支，手动发起审查。重跑可在 main 手动指定已发布标签。
-4. 合并前检查权限、配置保留和访达启动。回滚通过新 PR 恢复上一个版本的 Formula 和校验和。首页只在独立机器验证后列出安装命令。
+4. 合并前检查权限、配置保留和访达启动。合并后在 main 手动运行 Homebrew 工作流，指定已发布标签并勾选 `verify_only`，核对公开 tap 与发布摘要，直接从 tap 安装、启动、测试和卸载。该模式不会创建分支或 PR。首页只在独立机器验证后列出安装命令。回滚通过新 PR 恢复上一个版本的 Formula 和校验和。
 
 首个 Release 前没有固定下载和摘要。以下命令用于 Formula 合并后的渠道验收。
 

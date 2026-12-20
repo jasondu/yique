@@ -8,6 +8,10 @@ on:
         description: Published version tag
         type: string
         required: true
+      verify_only:
+        description: Check the public tap after merge without creating a branch
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -40,11 +44,16 @@ jobs:
       - name: Install, upgrade when possible, test and uninstall
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
+          VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
+          set -euo pipefail
           brew tap jasondu/yique https://github.com/jasondu/yique
           tap=$(brew --repo jasondu/yique)
           formula=jasondu/yique/yique
-          if [[ -f "$tap/Formula/yique.rb" ]]; then
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            cmp Formula/yique.rb "$tap/Formula/yique.rb"
+            brew install --build-from-source "$formula"
+          elif [[ -f "$tap/Formula/yique.rb" ]]; then
             brew install --build-from-source "$formula"
             brew test "$formula"
             "$(brew --prefix)/opt/yique/Yique.app/Contents/MacOS/Yique" --smoke-test
@@ -60,12 +69,15 @@ jobs:
           "$app/Contents/MacOS/Yique" --smoke-test
           brew list --versions yique | grep -F "${TAG#v}"
           brew uninstall --force "$formula"
+          test ! -e "$app"
+          test ! -d "$(brew --cellar)/yique"
       - uses: actions/upload-artifact@v6
         with:
           name: tested-formula
           path: Formula/yique.rb
   review:
     needs: install
+    if: ${{ !inputs.verify_only }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -90,4 +102,9 @@ jobs:
           git add Formula/yique.rb
           git commit -m "Update Homebrew Formula to $TAG"
           git push origin "$branch"
-          gh pr create --base main --head "$branch" --title "Homebrew $TAG" --body "Verified published source, checksum and clean installation. Review before merging."
+          if ! result=$(gh pr create --base main --head "$branch" --title "Homebrew $TAG" --body "Verified published source, checksum and clean installation. Review before merging." 2>&1); then
+            printf '%s\n' "$result"
+            [[ "$result" == *"GitHub Actions is not permitted to create or approve pull requests"* ]] || exit 1
+            result="Automatic PRs disabled. [Review the tested Formula and open a PR](https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)."
+          fi
+          printf '%s\n' "$result" >> "$GITHUB_STEP_SUMMARY"
