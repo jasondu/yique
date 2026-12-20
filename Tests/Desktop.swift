@@ -177,8 +177,15 @@ extension Regression {
             state.board.approve()
             try await waitFor { state.board.cards.last?.complete == true }
             check(state.board.cards.first?.phase == .loading,"second card finishes first")
-            try await waitFor { state.board.cards.first?.phase.busy == false }
             let token = state.board.cards[1].attempt
+            // Wait for the real URLSession timeout, without shortening the production configuration.
+            for _ in 0..<550 {
+                if state.board.cards.first?.phase.busy == false { break }
+                try await Task.sleep(for:.milliseconds(100))
+            }
+            check(state.board.cards.first?.phase == .failed("请求超时，请重试") &&
+                  state.board.cards[1].complete && state.board.cards[1].attempt == token,
+                  "first OCR model times out without disturbing the completed second card")
             state.board.retry(state.board.cards[0])
             try await waitFor { state.board.cards.first?.complete == true }
             check(state.board.cards[1].attempt == token && state.board.cards.map(\.output) == ["slow","你好"],

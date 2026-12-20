@@ -36,6 +36,7 @@ jobs:
           bash scripts/source.sh "$RUNNER_TEMP/source-check"
           git diff --check
       - run: bash scripts/test.sh
+      - run: bash scripts/build-fixture.sh
       - run: bash scripts/build.sh
       - run: bash scripts/smoke.sh
       - name: Archive internal build

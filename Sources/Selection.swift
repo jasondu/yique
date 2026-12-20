@@ -87,11 +87,22 @@ final class WriteTarget {
     private var observer: AXObserver?
     private var activeToken: NSObjectProtocol?
     private var invalid = false
+    private static func singleSelection(_ field: AXUIElement, _ range: NSRange) -> Bool {
+        // AXSelectedTextRange can describe only the first of several disjoint selections.
+        var raw: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(field,kAXSelectedTextRangesAttribute as CFString,&raw)
+        if status == .attributeUnsupported { return true } // Single-range editors use AXSelectedTextRange.
+        var only = CFRange()
+        guard status == .success, let ranges = raw as? [AnyObject], ranges.count == 1,
+              CFGetTypeID(ranges[0]) == AXValueGetTypeID(),
+              AXValueGetValue(ranges[0] as! AXValue,.cfRange,&only) else { return false }
+        return only.location == range.location && only.length == range.length
+    }
     private static func snapshot(_ pid: pid_t, _ window: AXUIElement, _ field: AXUIElement) -> Snapshot? {
         var editable = DarwinBoolean(false)
         guard let role = attribute(field,kAXRoleAttribute) as? String, [kAXTextFieldRole,kAXTextAreaRole].contains(role),
               AXUIElementIsAttributeSettable(field,kAXSelectedTextAttribute as CFString,&editable) == .success, editable.boolValue,
-              let (_,range) = Selection.range(field),
+              let (_,range) = Selection.range(field), singleSelection(field,range),
               let value = attribute(field,kAXValueAttribute) as? String,
               let selection = attribute(field,kAXSelectedTextAttribute) as? String,
               let title = attribute(window,kAXTitleAttribute) as? String,
@@ -122,13 +133,24 @@ final class WriteTarget {
         if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(),AXObserverGetRunLoopSource(observer),.commonModes) }
         if let activeToken { NSWorkspace.shared.notificationCenter.removeObserver(activeToken) }
     }
-    func write(_ result: String) -> Bool {
+    enum Outcome { case blocked, unchanged, unverified, verified }
+
+    func write(_ result: String) -> Outcome {
         guard !invalid, !result.clean.isEmpty, let (pid,app,current) = try? Selection.focused(), pid == state.pid,
               CFEqual(field,current), let focused = element(app,kAXFocusedWindowAttribute), CFEqual(window,focused),
               let now = Self.snapshot(pid,focused,current), state.matches(now), !invalid,
-              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return .blocked }
         invalid = true
-        return AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,result as CFString) == .success
+        guard !result.identical(state.selection) else { return .unchanged }
+        // AX success only acknowledges the setter. Never retry or undo an uncertain write.
+        guard AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,result as CFString) == .success,
+              let (afterPID,afterApp,afterField) = try? Selection.focused(), afterPID == pid,
+              CFEqual(field,afterField), let afterWindow = element(afterApp,kAXFocusedWindowAttribute),
+              CFEqual(window,afterWindow), let title = attribute(afterWindow,kAXTitleAttribute) as? String,
+              title.identical(state.title), let value = attribute(afterField,kAXValueAttribute) as? String
+        else { return .unverified }
+        let expected = (state.value as NSString).replacingCharacters(in:state.range,with:result)
+        return value.identical(expected) ? .verified : .unverified
     }
 }
 

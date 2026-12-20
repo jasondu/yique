@@ -35,6 +35,10 @@ class Mock(BaseHTTPRequestHandler):
                 self.wfile.write(b'data: {"choices":[{"delta":{"content":"ond"}}]}\n\ndata: [DONE]\n\n')
                 return
             if model == "slow" and calls[model] == 1:
+                if desktop:
+                    # Exercise the app's actual 40-second request timeout after OCR.
+                    time.sleep(44)
+                    return
                 time.sleep(0.4)
                 self.send_error(429)
                 return
@@ -78,7 +82,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Mock) as server:
 assert not errors, errors
 expected = Counter(sse=1, slow=2)
 if editor:
-    expected = Counter(first=1, second=1)
+    expected = Counter(first=2, second=2, temporary=1, default=1, fixed=1)
 elif not desktop:
     expected.update(broken=1, auth=1, redirect=1, cancel=1, timeout=1)
 assert calls == expected, calls

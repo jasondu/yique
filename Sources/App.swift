@@ -45,12 +45,19 @@ import ServiceManagement
     func replace(_ card: Card) {
         guard card.complete, board.cards.contains(where:{ $0.attempt == card.attempt && $0.complete }),
               action == .replace, text.identical(original) else { return }
-        let written = target?.write(card.output) == true
+        let outcome = target?.write(card.output) ?? .blocked
         target = nil
-        if written {
+        switch outcome {
+        case .verified:
             notice = "已替换所选文字"
             if !store.value.replaced { store.update { $0.replaced = true } }
-        } else { notice = "焦点或选区已改变，无法安全写入。请复制译文。" }
+        case .unchanged:
+            notice = "译文与选区相同，未修改原文。"
+        case .unverified:
+            notice = "无法确认写入结果，请先核对原输入框。译文仍可复制。"
+        case .blocked:
+            notice = "焦点或选区已改变，无法安全写入。请复制译文。"
+        }
     }
 }
 
