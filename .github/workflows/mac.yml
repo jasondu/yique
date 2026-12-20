@@ -47,8 +47,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  homebrew:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - run: bash scripts/brew-rehearsal.sh
+
   package:
-    needs: check
+    needs: [check, homebrew]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'jasondu/yique'
     runs-on: macos-15
     timeout-minutes: 55
