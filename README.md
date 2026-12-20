@@ -1,5 +1,7 @@
 # 译雀 · Yique
 
+[产品官网](https://jasondu.github.io/yique/) · [功能演示](https://jasondu.github.io/yique/#demo) · [常见问题](https://jasondu.github.io/yique/#faq)
+
 在 Mac 上读到外语，选中就能翻译。遇到选不中的图片，框一下也能读。写消息时，可以在发送前把中文换成英文。
 
 **项目状态**  ·  0.1.0 开发版 · macOS 15+ · Apple Silicon 优先。尚未正式发布。
@@ -37,6 +39,11 @@ bash scripts/smoke.sh
 ```
 
 双击 `dist/Yique.app` 启动。该包为本机临时签名。菜单栏鸟形图标提供设置、场景切换和退出。首次确认替换成功后可开启单模型直接替换。无法核实输入控件时仅提供复制。
+
+## 官网维护
+
+在仓库根目录运行 `python3 -m http.server 8000 --bind 127.0.0.1 --directory website`，打开 [本地预览](http://127.0.0.1:8000/)。
+将 `website/` 或 [Pages 工作流](.github/workflows/pages.yml) 的修改推送到 `main` 后，GitHub Actions 自动部署官网。网站仅发布 `website/` 中的静态文件，更新官网无需应用版本标签。
 
 ## 项目文档
 
