@@ -6,6 +6,16 @@
 
 **[译雀 v0.1.0](https://github.com/jasondu/yique/releases/tag/v0.1.0)** · macOS 15+ · Apple Silicon 优先。支持 Homebrew 和手动源码构建，暂不提供公证 DMG。
 
+官网可用 [English](https://yique.wxa.net.cn/en/) · [简体中文](https://yique.wxa.net.cn/zh-CN/) · [繁體中文](https://yique.wxa.net.cn/zh-TW/) · [日本語](https://yique.wxa.net.cn/ja/) · [한국어](https://yique.wxa.net.cn/ko/) 浏览。
+
+## v0.2.0 开发版
+
+`main` 分支已支持五种界面语言和智能翻译方向。下方 Homebrew 和源码下载仍提供简体中文界面的 v0.1.0。要体验开发版，请在 `main` 工作副本中按「开发与测试」操作。
+
+在「设置 → 常规 → 语言」中，界面语言可以跟随系统或手动指定。译雀从 macOS 偏好语言中选取首选语言和第二语言，也可以单独设置。找不到匹配的界面语言时显示英文。若没有合适的第二语言，默认使用英语，首选为英语时则使用西班牙语。
+
+例如，首选语言设为日语、第二语言设为英语，选中日语时会译成英语，选中英文或法文时会译成日语。划词、截图、输入和选区替换共用这套规则。浮窗里手动指定的语言优先，切换界面语言不会改变翻译偏好。系统翻译和文字识别的可用语种取决于设备和语言包。
+
 ## 三个最常用的动作
 
 | 我正在做什么 | 怎么用 | 会发生什么 |
@@ -70,8 +80,16 @@ bash scripts/smoke.sh
 
 ## 官网维护
 
-在仓库根目录运行 `python3 -m http.server 8000 --bind 127.0.0.1 --directory website`，打开 [本地预览](http://127.0.0.1:8000/)。
-将 `website/` 或 [Pages 工作流](.github/workflows/pages.yml) 的修改推送到 `main` 后，GitHub Actions 自动部署官网。网站仅发布 `website/` 中的静态文件，更新官网无需应用版本标签。
+应用文案位于 `Resources/*.lproj/`。官网共用 `website/index.html` 模板，五份文案位于 `website/locales/`。修改后在仓库根目录运行以下命令，需要 Python 3 和 Node.js。
+
+```sh
+python3 scripts/site.py
+python3 Tests/website.py
+node Tests/website.js
+python3 -m http.server 8000 --bind 127.0.0.1 --directory .build/site
+```
+
+打开 [本地预览](http://127.0.0.1:8000/)。根路径优先使用上次手动选择的语言，再匹配浏览器偏好，最后回退到英语。独立语言链接始终显示指定语言。将网站、生成脚本、网站测试或 [Pages 工作流](.github/workflows/pages.yml) 的修改推送到 `main` 后，GitHub Actions 自动检查并部署 `.build/site/`，无需应用版本标签。
 
 ## 项目文档
 

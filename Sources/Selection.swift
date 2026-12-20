@@ -33,25 +33,25 @@ struct Selection {
     let target: WriteTarget?
 
     static func focused() throws -> (pid_t,AXUIElement,AXUIElement) {
-        guard !IsSecureEventInputEnabled() else { throw Problem("安全输入中，已停用取词和替换") }
+        guard !IsSecureEventInputEnabled() else { throw Problem(L("secure")) }
         #if TESTING
         // AX permits reading the process's own test controls. Never inspect another app in tests.
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() else {
-            throw Problem("测试窗口不在前台")
+            throw Problem(L("test.focus"))
         }
         let app = NSRunningApplication.current
         #else
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication else {
-            throw Problem("请在系统设置中允许辅助功能")
+            throw Problem(L("access.allow"))
         }
         #endif
         let ref = AXUIElementCreateApplication(app.processIdentifier)
-        guard let field = element(ref,kAXFocusedUIElementAttribute) else { throw Problem("无法读取选区，请尝试截图翻译") }
+        guard let field = element(ref,kAXFocusedUIElementAttribute) else { throw Problem(L("access.failed")) }
         var node: AXUIElement? = field
         for _ in 0..<6 {
             guard let current = node else { break }
             if protectedInput(current) {
-                throw Problem("已保护的输入区域，不能取词或替换")
+                throw Problem(L("secure.field"))
             }
             node = element(current,kAXParentAttribute)
         }
@@ -103,9 +103,9 @@ struct Selection {
             return Selection(text:text,anchor:nil,target:nil)
         }
         guard let text = selected else {
-            throw Problem("此应用未提供选区，请选中文字或使用截图翻译")
+            throw Problem(L("access.unsupported"))
         }
-        guard !text.clean.isEmpty else { throw Problem("请先选中文字") }
+        guard !text.clean.isEmpty else { throw Problem(L("select.text")) }
         var anchor: NSPoint?
         if let (raw,_) = range(field) {
             var bounds: CFTypeRef?, rect = CGRect.zero
@@ -217,7 +217,7 @@ final class HotKeys {
         var next: EventHotKeyRef?
         if shortcut.enabled {
             guard shortcut.option || shortcut.command || shortcut.control, let index = Self.letters.firstIndex(of:shortcut.letter)
-            else { throw Problem("至少选用 ⌘、⌥ 或 ⌃ 中的一项") }
+            else { throw Problem(L("shortcut.modifier")) }
             var modifiers = 0
             if shortcut.command { modifiers |= cmdKey }
             if shortcut.option { modifiers |= optionKey }
@@ -225,7 +225,7 @@ final class HotKeys {
             if shortcut.shift { modifiers |= shiftKey }
             let id = EventHotKeyID(signature:0x59515145,id:UInt32(Action.allCases.firstIndex(of:action)!))
             guard handler != nil, RegisterEventHotKey(Self.codes[index],UInt32(modifiers),id,GetApplicationEventTarget(),0,&next) == noErr
-            else { throw Problem("\(shortcut.label) 冲突，请更换组合。仍可使用菜单。") }
+            else { throw Problem(L("shortcut.taken", shortcut.label)) }
         }
         if let old = refs[action] { UnregisterEventHotKey(old) }
         refs[action] = next

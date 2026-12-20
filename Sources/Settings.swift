@@ -11,39 +11,66 @@ struct SettingsView: View {
             if !store.warning.isEmpty { Text(store.warning).foregroundStyle(.orange) }
             TabView(selection:$app.tab) {
                 Form {
-                    Section("译雀  \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")") {
-                        Toggle("登录时启动",isOn:Binding(get:{ login },set:{ enabled in
+                    Section("\(L("app.name"))  \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")") {
+                        Toggle(L("login"),isOn:Binding(get:{ login },set:{ enabled in
                             do {
                                 if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                                 login = SMAppService.mainApp.status == .enabled
-                                message = enabled && !login ? "请在系统设置的登录项中批准" : ""
-                            } catch { message = "请将译雀放入应用程序并检查系统登录项" }
+                                message = enabled && !login ? L("login.approve") : ""
+                            } catch { message = L("login.failed") }
                         }))
                         if !message.isEmpty { Text(message) }
-                        Toggle("单模型直接替换选区",isOn:Binding(get:{ store.value.direct },set:{ enabled in
+                        Toggle(L("direct"),isOn:Binding(get:{ store.value.direct },set:{ enabled in
                             store.update { $0.direct = enabled }
                         })).disabled(!store.value.replaced)
-                        Text("首次成功确认替换后可开启。对比时必须手选完整译文。").foregroundStyle(.secondary)
+                        Text(L("direct.hint")).foregroundStyle(.secondary)
                     }
-                    Section("隐私") {
-                        Text("不保存翻译历史、截图或原文日志。API Key 保存在本机钥匙串。")
-                        Button("清除所有接收方确认记录") { store.update { $0.approved.removeAll() }; app.session?.board.clear() }
+                    LanguageSettings(store:store)
+                    Section(L("privacy")) {
+                        Text(L("privacy.hint"))
+                        Button(L("privacy.clear")) { store.update { $0.approved.removeAll() }; app.session?.board.clear() }
                     }
-                }.formStyle(.grouped).tabItem { Label("常规",systemImage:"gearshape") }.tag(0)
+                }.formStyle(.grouped).tabItem { Label(L("general"),systemImage:"gearshape") }.tag(0)
                 Form {
                     ForEach(Action.allCases) { action in
                         KeyRow(app:app,action:action,shortcut:store.value.shortcuts[action.rawValue] ?? Shortcut(letter:action.letter))
                     }
-                }.formStyle(.grouped).tabItem { Label("快捷键",systemImage:"keyboard") }.tag(1)
+                }.formStyle(.grouped).tabItem { Label(L("shortcuts"),systemImage:"keyboard") }.tag(1)
                 ModelSettings(app:app,store:store,board:Board(store))
-                    .tabItem { Label("模型",systemImage:"cpu") }.tag(2)
+                    .tabItem { Label(L("models"),systemImage:"cpu") }.tag(2)
                 SceneSettings(store:store,board:Board(store))
-                    .tabItem { Label("场景与提示词",systemImage:"text.bubble") }.tag(3)
-                PermissionsView().tabItem { Label("系统权限",systemImage:"lock.shield") }.tag(4)
+                    .tabItem { Label(L("scenes"),systemImage:"text.bubble") }.tag(3)
+                PermissionsView().tabItem { Label(L("permissions"),systemImage:"lock.shield") }.tag(4)
             }
-        }.padding(16).frame(minWidth:735,minHeight:560)
+        }.padding(16).frame(minWidth:785,minHeight:580)
+        .id(store.interfaceLanguage)
+        .environment(\.locale,Locale(identifier:Interface.language))
     }
 }
+struct LanguageSettings: View {
+    @ObservedObject var store: Store
+    var body: some View {
+        let pair = store.value.languages
+        Section(L("languages")) {
+            Picker(L("interface"),selection:Binding(get:{ store.interfaceLanguage },set:store.setInterface)) {
+                Text(L("system")).tag("")
+                ForEach(Interface.choices,id:\.self) { tag in Text(Interface.names[tag] ?? tag).tag(tag) }
+            }
+            Picker(L("primary"),selection:Binding(get:{ pair.primary },set:{ code in
+                store.update { $0.languagePair = pair.changing(primary:code) }
+            })) {
+                ForEach(Direction.languages,id:\.self) { Text(Direction.name($0)).tag($0) }
+            }
+            Picker(L("secondary"),selection:Binding(get:{ pair.secondary },set:{ code in
+                store.update { $0.languagePair = LanguagePair(primary:pair.primary,secondary:code) }
+            })) {
+                ForEach(Direction.languages.filter { $0 != pair.primary },id:\.self) { Text(Direction.name($0)).tag($0) }
+            }
+            Text(L("direction.hint")).foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct PermissionsView: View {
     @State var ax = false
     @State var screen = false
@@ -53,22 +80,22 @@ struct PermissionsView: View {
     }
     var body: some View {
         Form {
-            Section("辅助功能 · \(ax ? "已授权" : "未授权")") {
-                Text("用于读取选中文字和确认后替换。输入翻译无需此权限。")
+            Section("\(L("access")) · \(ax ? L("allowed") : L("denied"))") {
+                Text(L("access.hint"))
                 if !ax {
-                    Text("若已开启，请先退出并重新打开译雀。重启应用后仍未授权，再从辅助功能列表移除旧版，按下方路径添加当前应用。")
+                    Text(L("access.restart"))
                     Text(Bundle.main.bundlePath).font(.caption).textSelection(.enabled)
                 }
-                Button("打开辅助功能设置") {
+                Button(L("access.open")) {
                     _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt":true] as CFDictionary)
                     open("Accessibility")
                 }
             }
-            Section("屏幕录制 · \(screen ? "已授权" : "未授权")") {
-                Text("仅在框选后本机识别文字。修改权限后可能需要重新打开译雀。")
-                Button("打开屏幕录制设置") { _ = CGRequestScreenCaptureAccess(); open("ScreenCapture") }
+            Section("\(L("screen")) · \(screen ? L("allowed") : L("denied"))") {
+                Text(L("screen.hint"))
+                Button(L("screen.open")) { _ = CGRequestScreenCaptureAccess(); open("ScreenCapture") }
             }
-            Button("重新检测",action:check)
+            Button(L("permissions.check"),action:check)
         }.formStyle(.grouped).onAppear(perform:check)
             .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in check() }
     }
@@ -82,7 +109,7 @@ struct KeyRow: View {
     var body: some View {
         VStack(alignment:.leading) {
             HStack {
-                Toggle(action.rawValue,isOn:$shortcut.enabled).frame(width:125,alignment:.leading)
+                Toggle(action.title,isOn:$shortcut.enabled).frame(width:185,alignment:.leading)
                 Toggle("⌃",isOn:$shortcut.control)
                 Toggle("⌥",isOn:$shortcut.option)
                 Toggle("⇧",isOn:$shortcut.shift)
@@ -91,16 +118,16 @@ struct KeyRow: View {
                     ForEach(HotKeys.letters,id:\.self) { Text($0).tag($0) }
                 }.frame(width:85)
                 Spacer()
-                Button("保存") {
-                    if app.store.value.shortcuts[action.rawValue] == shortcut && app.conflicts[action] == nil { status = "已保存"; return }
+                Button(L("save")) {
+                    if app.store.value.shortcuts[action.rawValue] == shortcut && app.conflicts[action] == nil { status = L("saved"); return }
                     do {
                         if shortcut.enabled && app.store.value.shortcuts.contains(where:{ $0.key != action.rawValue && $0.value == shortcut }) {
-                            throw Problem("快捷键与其他动作冲突，原绑定保持不变")
+                            throw Problem(L("shortcut.duplicate"))
                         }
                         try app.hotKeys.bind(action,shortcut)
                         app.conflicts[action] = nil
                         app.store.update { $0.shortcuts[action.rawValue] = shortcut }
-                        status = "已保存"
+                        status = L("saved")
                     } catch { status = error.localizedDescription }
                 }
             }.toggleStyle(.checkbox)
@@ -126,7 +153,7 @@ struct ModelSettings: View {
         do {
             try store.save(draft,key:key,clear:clear,delete:delete)
             select(delete ? Model.deepSeek : (saved ?? draft))
-            status = delete ? "已删除" : "已保存"
+            status = delete ? L("deleted") : L("saved")
         } catch { status = error.localizedDescription }
     }
     var body: some View {
@@ -136,51 +163,51 @@ struct ModelSettings: View {
                     Button { select(model) } label: {
                         VStack(alignment:.leading) {
                             Text(model.name).fontWeight(draft.id == model.id ? .bold : .regular)
-                            Text(!model.enabled ? "已停用" : (store.value.global == model.id ? "全局默认" : model.model)).font(.caption).foregroundStyle(.secondary)
+                            Text(!model.enabled ? L("disabled") : (store.value.global == model.id ? L("global") : model.model)).font(.caption).foregroundStyle(.secondary)
                         }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
-                Button("＋ DeepSeek 预设") { select(.deepSeek) }
-                Button("＋ 自定义服务") { select(Model()) }
+                Button(L("deepseek.add")) { select(.deepSeek) }
+                Button(L("model.custom")) { select(Model()) }
             }.frame(width:175)
             Form {
                 if draft.local {
-                    Text("Apple 在本机翻译。仅支持普通翻译，不支持自定义提示词。")
+                    Text(L("apple.hint"))
                 } else {
-                    Section("OpenAI 兼容 · Chat Completions") {
-                        TextField("显示名称",text:$draft.name)
+                    Section(L("compatibility")) {
+                        TextField(L("model.name"),text:$draft.name)
                         TextField("Base URL",text:$draft.base,prompt:Text("https://example.com/v1"))
-                        TextField("模型 ID",text:$draft.model)
-                        SecureField("API Key",text:$key,prompt:Text(saved?.credential != nil && saved?.endpoint == draft.endpoint && !clear ? "••••••••（留空保留）" : "免鉴权可留空"))
+                        TextField(L("model.id"),text:$draft.model)
+                        SecureField("API Key",text:$key,prompt:Text(saved?.credential != nil && saved?.endpoint == draft.endpoint && !clear ? L("key.keep") : L("key.optional")))
                         if saved?.credential != nil {
-                            if saved?.endpoint == draft.endpoint { Toggle("清除旧密钥",isOn:$clear) }
-                            else { Text("地址已更改，旧密钥不再使用").foregroundStyle(.orange) }
+                            if saved?.endpoint == draft.endpoint { Toggle(L("key.clear"),isOn:$clear) }
+                            else { Text(L("key.changed")).foregroundStyle(.orange) }
                         }
-                        Toggle("流式输出",isOn:$draft.stream)
-                        Toggle("启用",isOn:$draft.enabled)
+                        Toggle(L("stream"),isOn:$draft.stream)
+                        Toggle(L("enable"),isOn:$draft.enabled)
                     }
                     HStack {
-                        Button("保存模型") {
+                        Button(L("model.save")) {
                             deleting = false
                             if saved?.enabled == true && !draft.enabled && !affected.isEmpty { confirm = true } else { save(false) }
                         }.buttonStyle(.borderedProminent)
-                        if saved != nil { Button("删除",role:.destructive) { deleting = true; confirm = true } }
+                        if saved != nil { Button(L("delete"),role:.destructive) { deleting = true; confirm = true } }
                     }
                 }
                 if saved?.enabled == true {
-                    Button("设为全局默认") { store.update { $0.global = draft.id }; status = "已更新全局默认" }
+                    Button(L("global.set")) { store.update { $0.global = draft.id }; status = L("global.changed") }
                         .disabled(saved != draft || store.value.global == draft.id)
                 }
                 if !status.isEmpty { Text(status) }
-                if !affected.isEmpty { Text("当前绑定 · " + affected.joined(separator:"、")) }
-                Section("测试连接") {
+                if !affected.isEmpty { Text(L("bindings") + affected.joined(separator:", ")) }
+                Section(L("connection")) {
                     Text(draft.destination).textSelection(.enabled)
                     Text(sample)
-                    Button("试译例句") {
+                    Button(L("test.sample")) {
                         do {
                             try draft.validate()
                             let model = draft.updated(from:saved,newKey:"",removeKey:clear)
-                            board.request(text:sample,direction:Direction(sample,source:"en"),models:[model],
+                            board.request(text:sample,direction:Direction(sample,source:"en",pair:store.value.languages),models:[model],
                                           prompt:Prompt.defaults[0],key:key.clean.isEmpty ? nil : key.clean)
                         } catch { board.error = error.localizedDescription }
                     }
@@ -193,11 +220,11 @@ struct ModelSettings: View {
         .onChange(of:key) { board.clear() }
         .onChange(of:clear) { board.clear() }
         .onDisappear { board.clear(); key = "" }
-        .alert(deleting ? "删除此模型？" : "停用此模型？",isPresented:$confirm) {
-            Button("取消",role:.cancel) {}
-            Button("先改绑") { app.tab = 3 }
-            Button("确认",role:.destructive) { save(deleting) }
-        } message: { Text(affected.isEmpty ? "此操作会清理对应密钥。" : "受影响的绑定将暂停请求，请重新选择模型。\(affected.joined(separator:"、"))") }
+        .alert(deleting ? L("model.delete") : L("model.disable"),isPresented:$confirm) {
+            Button(L("cancel"),role:.cancel) {}
+            Button(L("rebind")) { app.tab = 3 }
+            Button(L("confirm"),role:.destructive) { save(deleting) }
+        } message: { Text(affected.isEmpty ? L("key.remove") : L("bindings.paused", affected.joined(separator:", "))) }
     }
 }
 
@@ -210,7 +237,7 @@ struct SceneSettings: View {
     @State var savedScene: SceneConfig?
     @State var savedPrompt: Prompt?
     @State var remove = false
-    let direction = Direction(sample,source:"en")
+    var direction: Direction { Direction(sample,source:"en",pair:store.value.languages) }
     func select(_ scene: SceneConfig) {
         draft = scene
         prompt = store.value.prompts.first { $0.id == draft.prompt } ?? Prompt.defaults[0]
@@ -218,7 +245,7 @@ struct SceneSettings: View {
         board.clear()
     }
     func checked() throws -> [Model] {
-        guard !draft.name.clean.isEmpty, !prompt.name.clean.isEmpty else { throw Problem("请填写场景和模板名称") }
+        guard !draft.name.clean.isEmpty, !prompt.name.clean.isEmpty else { throw Problem(L("scene.missing")) }
         return try store.value.resolve(draft,prompt:prompt).0
     }
     func save(copy: Bool) {
@@ -228,12 +255,12 @@ struct SceneSettings: View {
             prompt = saved.1
             savedScene = draft
             savedPrompt = prompt
-            status = "已保存"
+            status = L("saved")
         } catch { status = error.localizedDescription }
     }
     func edited() {
         board.clear()
-        if status != "已保存" || savedPrompt != prompt || savedScene != draft { status = "" }
+        if status != L("saved") || savedPrompt != prompt || savedScene != draft { status = "" }
     }
     var body: some View {
         HStack(alignment:.top) {
@@ -245,45 +272,45 @@ struct SceneSettings: View {
                             .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
-                Button("＋ 新建场景") { select(SceneConfig(name:"新场景")) }
-                Button("复制场景") { draft.id = UUID().uuidString; draft.name += " 副本"; status = "编辑后请保存" }
-                Button("删除场景",role:.destructive) { remove = true }.disabled(draft.builtin)
+                Button(L("scene.new")) { select(SceneConfig(name:L("scene.untitled"))) }
+                Button(L("scene.copy")) { draft.id = UUID().uuidString; draft.name += L("duplicate"); status = L("scene.unsaved") }
+                Button(L("scene.delete"),role:.destructive) { remove = true }.disabled(draft.builtin)
             }.frame(width:155)
             VStack {
                 Form {
-                    Section("场景模型") {
-                        TextField("名称",text:$draft.name).disabled(draft.builtin)
-                        Toggle("跟随全局默认",isOn:$draft.follow)
+                    Section(L("scene.model")) {
+                        TextField(L("name"),text:$draft.name).disabled(draft.builtin)
+                        Toggle(L("global.follow"),isOn:$draft.follow)
                         if !draft.follow {
                             CheckModels(models:store.value.models,ids:$draft.ids)
                             if draft.ids.contains(where: { id in !store.value.models.contains(where: { $0.id == id && $0.enabled }) }) {
-                                Button("移除失效绑定") { draft.ids.removeAll { id in !store.value.models.contains { $0.id == id && $0.enabled } } }
+                                Button(L("bindings.remove")) { draft.ids.removeAll { id in !store.value.models.contains { $0.id == id && $0.enabled } } }
                             }
                         }
                     }
-                    Section("提示词 · Apple 仅支持普通翻译") {
+                    Section(L("prompt.apple")) {
                         HStack {
-                            Menu(prompt.name.isEmpty ? "选择模板" : prompt.name) {
+                            Menu(prompt.name.isEmpty ? L("prompt.pick") : prompt.name) {
                                 ForEach(store.value.prompts) { template in Button(template.name) { prompt = template } }
                             }
-                            Button("新建") { prompt = Prompt(name:"新模板",body:"{{text}}") }
-                            Button("恢复普通翻译") { prompt = Prompt.defaults[0] }
+                            Button(L("new")) { prompt = Prompt(name:L("prompt.new"),body:"{{text}}") }
+                            Button(L("prompt.restore")) { prompt = Prompt.defaults[0] }
                         }
-                        TextField("模板名称",text:$prompt.name)
+                        TextField(L("prompt.name"),text:$prompt.name)
                         TextEditor(text:$prompt.body).font(.body).frame(minHeight:80)
                         HStack {
                             ForEach(Prompt.variables,id:\.self) { variable in Button(variable) { prompt.body += variable } }
                         }
-                        Button("恢复默认模板") {
+                        Button(L("prompt.reset")) {
                             let id = SceneConfig.presets.first { $0.id == draft.id }?.prompt ?? "translate"
                             prompt = Prompt.defaults.first { $0.id == id } ?? Prompt.defaults[0]
                         }
                     }
-                    Section("例句预览") {
-                        Text((try? prompt.expand(sample,direction)) ?? "请修正变量").textSelection(.enabled)
+                    Section(L("preview")) {
+                        Text((try? prompt.expand(sample,direction)) ?? L("variables.fix")).textSelection(.enabled)
                         if let models = try? checked() {
                             ForEach(models) { m in Text(m.name + " · " + m.destination).font(.caption) }
-                            Button("试跑例句") { board.request(text:sample,direction:direction,models:models,prompt:prompt) }
+                            Button(L("test.run")) { board.request(text:sample,direction:direction,models:models,prompt:prompt) }
                         } else {
                             Text(validation).foregroundStyle(.orange)
                         }
@@ -293,8 +320,8 @@ struct SceneSettings: View {
                 HStack {
                     Text(status).foregroundStyle(.secondary)
                     Spacer()
-                    Button("另存模板并绑定") { save(copy:true) }
-                    Button("保存场景") { save(copy:false) }.buttonStyle(.borderedProminent)
+                    Button(L("template.copy")) { save(copy:true) }
+                    Button(L("scene.save")) { save(copy:false) }.buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -303,9 +330,9 @@ struct SceneSettings: View {
         .onChange(of:store.value.models) { board.clear() }
         .onDisappear { board.clear() }
         .onAppear { if let scene = store.value.scenes.first(where:{ $0.id == store.value.active }) { select(scene) } }
-        .alert("删除自建场景？",isPresented:$remove) {
-            Button("取消",role:.cancel) {}
-            Button("删除",role:.destructive) {
+        .alert(L("scene.remove"),isPresented:$remove) {
+            Button(L("cancel"),role:.cancel) {}
+            Button(L("delete"),role:.destructive) {
                 store.update { p in
                     p.scenes.removeAll { $0.id == draft.id && !$0.builtin }
                     if p.active == draft.id { p.active = "daily" }

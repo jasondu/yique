@@ -11,15 +11,15 @@ struct Region {
     static func flipped(_ rect: CGRect, height: CGFloat) -> CGRect {
         CGRect(x:rect.minX,y:height-rect.maxY,width:rect.width,height:rect.height)
     }
-    func recognize() async throws -> String {
+    func recognize(pair: LanguagePair) async throws -> String {
         let content = try await SCShareableContent.excludingDesktopWindows(false,onScreenWindowsOnly:true)
         guard let screen = content.displays.first(where: { $0.displayID == display }) else {
-            throw Problem("显示器已断开，请重新框选")
+            throw Problem(L("screen.lost"))
         }
         let filter: SCContentFilter
         if let isolatedWindow {
             guard let window = content.windows.first(where:{ $0.windowID == isolatedWindow }) else {
-                throw Problem("选定窗口已关闭，请重新框选")
+                throw Problem(L("screen.closed"))
             }
             filter = SCContentFilter(display:screen,including:[window])
         } else {
@@ -33,12 +33,20 @@ struct Region {
         config.showsCursor = false
         try Task.checkCancellation()
         let image = try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:config)
-        return try Self.ocr(image)
+        return try Self.ocr(image,pair:pair)
     }
-    static func ocr(_ image: CGImage) throws -> String {
+    static func ocr(_ image: CGImage, pair: LanguagePair = .standard) throws -> String {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["zh-Hans","en-US","zh-Hant","ja-JP","ko-KR"]
+        if let supported = try? request.supportedRecognitionLanguages() {
+            var order: [String] = []
+            for code in [pair.primary,pair.secondary,"zh-Hans","en","zh-Hant","ja","ko"] {
+                if let tag = supported.first(where:{ LanguagePair.code($0) == code }), !order.contains(tag) {
+                    order.append(tag)
+                }
+            }
+            if !order.isEmpty { request.recognitionLanguages = order }
+        }
         request.automaticallyDetectsLanguage = true
         try Task.checkCancellation()
         try VNImageRequestHandler(cgImage:image).perform([request])
@@ -64,8 +72,9 @@ final class FloatingPanel: NSPanel {
         crop.fill(using:.clear)
         NSColor.systemTeal.setStroke()
         NSBezierPath(rect:crop).stroke()
-        ("拖动框选文字    Esc 取消" as NSString).draw(at:NSPoint(x:bounds.midX-84,y:bounds.maxY-90),
-            withAttributes:[.foregroundColor:NSColor.white,.font:NSFont.systemFont(ofSize:15,weight:.medium)])
+        let hint = L("screen.drag") as NSString
+        let style: [NSAttributedString.Key:Any] = [.foregroundColor:NSColor.white,.font:NSFont.systemFont(ofSize:15,weight:.medium)]
+        hint.draw(at:NSPoint(x:bounds.midX-hint.size(withAttributes:style).width/2,y:bounds.maxY-90),withAttributes:style)
     }
     override func mouseDown(with event: NSEvent) { start = event.locationInWindow }
     override func mouseDragged(with event: NSEvent) {

@@ -2,9 +2,19 @@ const one = selector => document.querySelector(selector);
 const all = selector => Array.from(document.querySelectorAll(selector));
 
 const navToggle = one('.mobile-nav');
+const openLabel = navToggle.getAttribute('aria-label');
+const locale = one('#locale');
+locale.addEventListener('change', () => {
+  const selected = locale.selectedOptions[0];
+  try { localStorage.setItem('yique.locale', selected.lang); } catch { /* Navigation still works. */ }
+  location.assign(selected.value + location.search + location.hash);
+});
+window.addEventListener('pageshow', () => {
+  locale.value = [...locale.options].find(option => option.lang === document.documentElement.lang).value;
+});
 function toggleNav(open) {
   navToggle.setAttribute('aria-expanded', String(open));
-  navToggle.setAttribute('aria-label', open ? '收起导航' : '展开导航');
+  navToggle.setAttribute('aria-label', open ? document.body.dataset.dismiss : openLabel);
   navToggle.querySelector('use').setAttribute('href', open ? '#close' : '#menu');
   one('#nav').classList.toggle('open', open);
 }
@@ -19,13 +29,16 @@ document.addEventListener('keydown', event => {
   }
 });
 
+const stage = one('#example');
+const languages = one('#languages');
+const from = languages.firstChild.textContent.trim();
+const to = languages.lastChild.textContent.trim();
 const examples = {
-  read: ['.article', 'fieldnotes.example', '越是安静，越能察觉细微之处。'],
-  screen: ['.photo', 'landscape.jpg', '走一条风景更美的路吧。'],
-  type: ['.mail', '新邮件', 'The issue is fixed. Could you check again?']
+  read: ['.article', 'fieldnotes.example', one('#result').textContent],
+  screen: ['.photo', 'landscape.jpg', stage.dataset.shot],
+  type: ['.mail', stage.dataset.mail, stage.dataset.sent]
 };
 const tabs = all('[role="tab"]');
-const stage = one('#example');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function animate(view) {
   if (reducedMotion.matches || !view.animate) return;
@@ -44,10 +57,10 @@ function switchTab(tab) {
   all('.page > div').forEach(view => { view.hidden = !view.matches(selector); });
   one('#address').textContent = title;
   one('#result').textContent = translation;
-  one('#result').lang = mode === 'type' ? 'en' : 'zh-CN';
-  const languages = one('#languages');
-  languages.firstChild.textContent = mode === 'type' ? '简体中文 ' : '英语 ';
-  languages.lastChild.textContent = mode === 'type' ? ' 英语' : ' 简体中文';
+  const writing = mode === 'type';
+  one('#result').lang = writing ? one('.page').lang : document.documentElement.lang;
+  languages.firstChild.textContent = (writing ? to : from) + ' ';
+  languages.lastChild.textContent = ' ' + (writing ? from : to);
   animate(one(selector));
   animate(one('.translation'));
 }
@@ -99,14 +112,14 @@ all('[data-copy]').forEach(button => {
     const source = document.getElementById(button.dataset.copy);
     try {
       await navigator.clipboard.writeText(source.textContent);
-      label.textContent = '已复制';
+      label.textContent = document.body.dataset.copied;
     } catch {
       const range = document.createRange();
       range.selectNodeContents(source);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      label.textContent = '请手动复制';
+      label.textContent = document.body.dataset.manual;
     }
     clearTimeout(timer);
     timer = setTimeout(() => { label.textContent = idleLabel; }, 2100);

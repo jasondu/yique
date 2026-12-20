@@ -14,42 +14,59 @@ enum Vault {
         var item: CFTypeRef?
         guard SecItemCopyMatching(attributes as CFDictionary, &item) == errSecSuccess,
               let data = item as? Data, let value = String(data:data, encoding:.utf8)
-        else { throw Problem("无法读取钥匙串，请在模型设置中重新填写密钥") }
+        else { throw Problem(L("vault.read")) }
         return value
     }
     static func add(_ value: String, _ account: String) throws {
         var attributes = query(account)
         attributes[kSecValueData as String] = Data(value.utf8)
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        guard SecItemAdd(attributes as CFDictionary,nil) == errSecSuccess else { throw Problem("钥匙串保存失败") }
+        guard SecItemAdd(attributes as CFDictionary,nil) == errSecSuccess else { throw Problem(L("vault.save")) }
     }
     static func delete(_ account: String) throws {
         let status = SecItemDelete(query(account) as CFDictionary)
-        if status != errSecSuccess && status != errSecItemNotFound { throw Problem("无法清理旧密钥，请检查钥匙串") }
+        if status != errSecSuccess && status != errSecItemNotFound { throw Problem(L("vault.delete")) }
     }
 }
 
 @MainActor final class Store: ObservableObject {
     @Published private(set) var value: Preferences
+    @Published private(set) var interfaceLanguage: String
     @Published var warning = ""
     private let defaults: UserDefaults
     var changed: (() -> Void)?
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        let choice = defaults.string(forKey:"interfaceLanguage") ?? ""
+        let selected = Interface.choices.contains(choice) ? choice : ""
+        interfaceLanguage = selected
+        #if TESTING
+        Interface.language = selected.isEmpty ? "zh-Hans" : selected
+        #else
+        Interface.language = selected
+        #endif
         if let data = defaults.data(forKey:"settings") {
             do { value = try JSONDecoder().decode(Preferences.self,from:data) }
             catch {
                 var invalid = Preferences()
                 invalid.global = ""
                 value = invalid
-                warning = "设置无法读取。请重新选择默认模型。"
+                warning = L("settings.read")
             }
         } else { value = Preferences() }
+        value.localizePresets()
+    }
+    func setInterface(_ choice: String) {
+        guard choice.isEmpty || Interface.choices.contains(choice) else { return }
+        defaults.set(choice,forKey:"interfaceLanguage")
+        Interface.language = choice
+        interfaceLanguage = choice
+        update { $0.localizePresets() }
     }
     func update(_ modify: (inout Preferences) -> Void) {
         var next = value
         modify(&next)
-        guard let data = try? JSONEncoder().encode(next) else { warning = "无法保存设置"; return }
+        guard let data = try? JSONEncoder().encode(next) else { warning = L("settings.save"); return }
         defaults.set(data,forKey:"settings")
         value = next
         changed?()
@@ -57,9 +74,9 @@ enum Vault {
     func saveScene(_ draft: SceneConfig, template: Prompt, copy: Bool) throws -> (SceneConfig,Prompt) {
         var scene = draft
         var prompt = template
-        guard !scene.name.clean.isEmpty, !prompt.name.clean.isEmpty else { throw Problem("请填写场景和模板名称") }
+        guard !scene.name.clean.isEmpty, !prompt.name.clean.isEmpty else { throw Problem(L("scene.missing")) }
         if copy || !value.prompts.contains(prompt) { prompt.id = UUID().uuidString }
-        if copy { prompt.name += " 副本" }
+        if copy { prompt.name += L("duplicate") }
         scene.prompt = prompt.id
         if scene.follow { scene.ids = [] }
         // Validate the final binding, including the new identity of a copied prompt.
@@ -73,7 +90,7 @@ enum Vault {
     }
     func save(_ draft: Model, key: String, clear: Bool = false, delete: Bool = false) throws {
         let previous = value.models.first { $0.id == draft.id }
-        guard !draft.local else { throw Problem("内置模型不可修改") }
+        guard !draft.local else { throw Problem(L("model.locked")) }
         if !delete { try draft.validate() }
         let model = draft.updated(from:previous,newKey:delete ? "" : key.clean,removeKey:clear || delete)
         if let account = model.credential, account != previous?.credential { try Vault.add(key.clean,account) }
@@ -118,12 +135,12 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 enum Client {
     static func request(_ job: Job, key: String) throws -> URLRequest {
         try job.model.validate()
-        guard let url = job.model.endpoint else { throw Problem("请检查服务地址") }
+        guard let url = job.model.endpoint else { throw Problem(L("url.check")) }
         var request = URLRequest(url:url,timeoutInterval:40)
         request.httpMethod = "POST"
         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
         if !key.isEmpty {
-            guard key.rangeOfCharacter(from:.newlines) == nil else { throw Problem("密钥包含换行，请重新填写") }
+            guard key.rangeOfCharacter(from:.newlines) == nil else { throw Problem(L("key.newline")) }
             request.setValue("Bearer \(key)",forHTTPHeaderField:"Authorization")
         }
         let content = try job.prompt.expand(job.text,job.direction)
@@ -136,11 +153,11 @@ enum Client {
     static func check(_ status: Int) throws {
         switch status {
         case 200...299: return
-        case 401,403: throw Problem("鉴权失败，请在模型设置中更新密钥或权限")
-        case 400,404,422: throw Problem("请核对模型 ID、服务地址和 Chat Completions 支持")
-        case 429: throw Problem("请求限流，请稍后重试或检查额度")
-        case 300...399: throw Problem("已拒绝重定向，请核实服务地址")
-        default: throw Problem("服务返回 HTTP \(status)，请稍后重试")
+        case 401,403: throw Problem(L("request.auth"))
+        case 400,404,422: throw Problem(L("request.model"))
+        case 429: throw Problem(L("request.limit"))
+        case 300...399: throw Problem(L("request.redirect"))
+        default: throw Problem(L("request.http", String(status)))
         }
     }
     struct Response: Decodable {
@@ -154,13 +171,13 @@ enum Client {
     }
     static func parse(_ data: Data, stream: Bool) throws -> String {
         guard let response = try? JSONDecoder().decode(Response.self,from:data) else {
-            throw Problem("响应格式错误，请检查模型协议")
+            throw Problem(L("request.format"))
         }
         guard let choice = response.choices.first else {
             if stream { return "" }
-            throw Problem("模型没有返回译文，请重试")
+            throw Problem(L("request.empty"))
         }
-        if let reason = choice.finish_reason, reason != "stop" { throw Problem("输出不完整，请缩短原文或更换模型") }
+        if let reason = choice.finish_reason, reason != "stop" { throw Problem(L("request.short")) }
         return choice.message?.content ?? choice.delta?.content ?? ""
     }
     static func translate(_ job: Job, key: String, timeout: TimeInterval = 40, progress: @escaping @MainActor (String) -> Void) async throws -> String {
@@ -192,13 +209,13 @@ enum Client {
                 }
             }
             try Task.checkCancellation()
-            if streaming && !done { throw Problem("流式输出中断，请重试。本次内容不能替换选区。") }
+            if streaming && !done { throw Problem(L("request.stream")) }
             if !streaming { result = try parse(Data(json.utf8),stream:false) }
-            guard !result.clean.isEmpty else { throw Problem("没有收到译文，请重试") }
+            guard !result.clean.isEmpty else { throw Problem(L("request.none")) }
             return result
         } catch let error as URLError {
-            if error.code == .timedOut { throw Problem("请求超时，请重试") }
-            throw Problem("连接失败或中断，请检查网络和服务地址后重试")
+            if error.code == .timedOut { throw Problem(L("request.timeout")) }
+            throw Problem(L("request.failed"))
         }
     }
 }

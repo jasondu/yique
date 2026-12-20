@@ -32,11 +32,11 @@ import ServiceManagement
     }
     var scene: SceneConfig? { store.value.scenes.first { $0.id == sceneID } }
     var ids: [String] { override ?? (scene?.follow == true ? [store.value.global] : scene?.ids ?? []) }
-    var direction: Direction { Direction(text,source:source,target:destination) }
+    var direction: Direction { Direction(text,source:source,target:destination,pair:store.value.languages) }
     func translate(initial: Bool = false) {
         notice = ""
         do {
-            guard let scene else { throw Problem("请重新选择场景") }
+            guard let scene else { throw Problem(L("scene.reselect")) }
             let (models,prompt) = try store.value.resolve(scene,override:override)
             let automatic = initial && action == .replace && target != nil && store.value.direct && store.value.replaced
             board.request(text:text,direction:direction,models:models,prompt:prompt,automatic:automatic,reuse:board.cards.map(\.id) != ids)
@@ -49,14 +49,14 @@ import ServiceManagement
         target = nil
         switch outcome {
         case .verified:
-            notice = "已替换所选文字"
+            notice = L("write.success")
             if !store.value.replaced { store.update { $0.replaced = true } }
         case .unchanged:
-            notice = "译文与选区相同，未修改原文。"
+            notice = L("write.same")
         case .unverified:
-            notice = "无法确认写入结果，请先核对原输入框。译文仍可复制。"
+            notice = L("write.check")
         case .blocked:
-            notice = "焦点或选区已改变，无法安全写入。请复制译文。"
+            notice = L("write.blocked")
         }
     }
 }
@@ -93,8 +93,8 @@ import ServiceManagement
         }
         hotKeys.perform = { [weak self] action in self?.perform(action) }
         item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName:"bird.fill",accessibilityDescription:"译雀")
-        item.button?.toolTip = "译雀"
+        item.button?.image = NSImage(systemSymbolName:"bird.fill",accessibilityDescription:L("app.name"))
+        item.button?.toolTip = L("app.name")
         store.changed = { [weak self] in self?.menu() }
         menu()
         if smoke {
@@ -121,8 +121,11 @@ import ServiceManagement
     }
     func applicationWillTerminate(_ notification: Notification) { hotKeys.releaseAll(); dismiss(); cropper.cancel() }
     func menu() {
+        settings?.title = L("settings.title")
+        item.button?.toolTip = L("app.name")
+        item.button?.image?.accessibilityDescription = L("app.name")
         let menu = NSMenu()
-        let active = store.value.scenes.first { $0.id == store.value.active }?.name ?? "请选择"
+        let active = store.value.scenes.first { $0.id == store.value.active }?.name ?? L("choose")
         let scenes = NSMenu()
         for scene in store.value.scenes {
             let entry = scenes.addItem(withTitle:scene.name,action:#selector(selectScene(_:)),keyEquivalent:"")
@@ -130,18 +133,18 @@ import ServiceManagement
             entry.target = self
             entry.state = store.value.active == scene.id ? .on : .off
         }
-        menu.addItem(withTitle:"场景 · \(active)",action:nil,keyEquivalent:"").submenu = scenes
+        menu.addItem(withTitle:L("menu.scene", active),action:nil,keyEquivalent:"").submenu = scenes
         menu.addItem(.separator())
         for action in Action.allCases {
             let shortcut = store.value.shortcuts[action.rawValue]
-            let key = conflicts[action] != nil ? "快捷键冲突" : shortcut?.label ?? ""
-            let entry = menu.addItem(withTitle:"\(action.rawValue)      \(key)",action:#selector(runAction(_:)),keyEquivalent:"")
+            let key = conflicts[action] != nil ? L("shortcut.conflict") : shortcut?.label ?? ""
+            let entry = menu.addItem(withTitle:"\(action.title)      \(key)",action:#selector(runAction(_:)),keyEquivalent:"")
             entry.target = self
             entry.representedObject = action.rawValue
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle:"设置…",action:#selector(openSettings),keyEquivalent:",").target = self
-        menu.addItem(withTitle:"退出译雀",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        menu.addItem(withTitle:L("menu.settings"),action:#selector(openSettings),keyEquivalent:",").target = self
+        menu.addItem(withTitle:L("menu.quit"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         item.menu = menu
     }
     @objc func selectScene(_ sender: NSMenuItem) {
@@ -159,9 +162,9 @@ import ServiceManagement
         session?.board.disarm()
         tab = index
         if settings == nil {
-            let window = NSWindow(contentRect:NSRect(x:0,y:0,width:780,height:650),
+            let window = NSWindow(contentRect:NSRect(x:0,y:0,width:830,height:690),
                                   styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
-            window.title = "译雀设置"
+            window.title = L("settings.title")
             window.isReleasedWhenClosed = false
             window.isRestorable = false
             window.delegate = self
@@ -205,7 +208,7 @@ import ServiceManagement
         case .read,.replace:
             guard AXIsProcessTrusted() else {
                 state.permission = true
-                state.notice = "仅在取词或替换时，通过辅助功能访问当前选区。授权后请重新选中原文。"
+                state.notice = L("access.notice")
                 show(state,anchor:nil)
                 return
             }
@@ -223,7 +226,7 @@ import ServiceManagement
         case .capture,.extract:
             guard CGPreflightScreenCaptureAccess() else {
                 state.permission = true
-                state.notice = "框选识别需要屏幕录制权限。图片仅在本机内存中处理。授权后请重新框选。"
+                state.notice = L("screen.notice")
                 show(state,anchor:nil)
                 return
             }
@@ -235,13 +238,13 @@ import ServiceManagement
         show(state,anchor:region.anchor)
         ocr = Task {
             do {
-                let text = try await region.recognize()
+                let text = try await region.recognize(pair:store.value.languages)
                 guard !Task.isCancelled, state === session else { return }
                 state.recognizing = false
-                if text.isEmpty { state.notice = "没有识别到文字，请重新框选"; return }
+                if text.isEmpty { state.notice = L("ocr.empty"); return }
                 if state.action == .extract {
                     copyText(text,to:extractionPasteboard)
-                    state.notice = "已复制"
+                    state.notice = L("copied")
                     try await Task.sleep(for:.seconds(1))
                     if state === session { dismiss() }
                 } else {
@@ -251,7 +254,7 @@ import ServiceManagement
             } catch {
                 if !Task.isCancelled {
                     state.recognizing = false
-                    state.notice = "识别失败，请检查屏幕录制权限后重新框选"
+                    state.notice = L("ocr.failed")
                 }
             }
         }
@@ -262,7 +265,7 @@ import ServiceManagement
         let small = state.action == .extract || state.permission || (!input && state.text.isEmpty && !state.recognizing)
         let screen = NSScreen.screens.first { $0.frame.contains(anchor ?? NSEvent.mouseLocation) } ?? NSScreen.main
         let area = screen?.visibleFrame ?? NSRect(x:0,y:0,width:1200,height:800)
-        let width = min(area.width,small ? 420 : (state.ids.count > 1 ? 860 : 520))
+        let width = min(area.width,small ? 470 : (state.ids.count > 1 ? 960 : 570))
         let height = min(area.height,small ? 200 : (input || state.action == .capture ? 500 : 405))
         var frame = NSRect(x:area.midX-width/2,y:area.midY-height/2,width:width,height:height)
         if let point = anchor {
@@ -298,7 +301,7 @@ import ServiceManagement
         if session.action == .replace, session.target != nil {
             session.target = nil
             session.board.disarm()
-            session.notice = "已切换焦点，仅可复制译文。"
+            session.notice = L("write.focus")
         }
         guard !session.pinned else { return }
         if session.action == .read || session.action == .capture || session.action == .extract { dismiss() }

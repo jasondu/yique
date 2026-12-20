@@ -252,3 +252,57 @@ code{font-size:13px;user-select:all}
   :root{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+
+/* Language chooser and flexible labels across the five editions. */
+.header-tools{display:flex;align-items:center;gap:14px;margin-left:auto}
+#locale{font:inherit;font-size:14px;color:var(--ink);background:transparent;border:0;padding:7px 2px;cursor:pointer}
+#locale:focus-visible{outline:2px solid var(--jade);border-radius:8px}
+.brand span:empty{display:none}
+h1 span{display:inline-block;white-space:nowrap}
+:lang(en) h1{font-size:clamp(40px,5.1vw,78px)}
+:lang(en) .intro>p{max-width:39em;margin-inline:auto;text-wrap:balance}
+:lang(en) .story h2,:lang(ko) .story h2{white-space:normal;text-wrap:balance}
+:lang(ko) .story,:lang(ko) .intro,:lang(ko) dialog{word-break:keep-all}
+.sample-note{text-align:center;line-height:1.5}
+.availability{padding:10px 14px;margin-bottom:14px;background:#e7f6f1;border-radius:12px;color:#12594e}
+:lang(en) .segments button{padding-inline:10px}
+.key-list li div{min-width:0}
+@media(max-width:1150px){
+  nav{left:45%;gap:20px}
+  .header-tools{gap:8px}
+  .key-list span{display:block;margin:4px 0;line-height:1.45}
+}
+@media(max-width:1000px){
+  .github span,.github svg:last-child{display:none}
+  .github{padding:9px}
+}
+@media(max-width:880px){
+  nav{left:auto}
+  .story h2 br{display:block}
+  .header-tools{gap:12px}
+  .mobile-nav{margin-left:0}
+}
+@media(max-width:650px){
+  .header-tools{gap:6px}
+  .brand span{display:none}
+  .github{padding:7px}
+  #locale{font-size:13px}
+  .intro h1:not(:lang(zh)){font-size:clamp(27px,8.6vw,48px);text-wrap:balance}
+  .intro h1:not(:lang(zh)) span{display:table;margin-inline:auto}
+  .intro:lang(en)>p{max-width:26em}
+  .tabs button{padding-inline:10px}
+  :lang(en) .tabs button{font-size:13px}
+  .segments button{padding-inline:9px}
+  .sample-note{align-items:flex-start}
+  .models .story h2{font-size:29px}
+  .key-list li{padding-block:10px}
+  footer>div{flex-wrap:wrap}
+}
+@media(max-width:390px){
+  .tabs svg{display:none}
+  .actions{gap:8px}
+  .actions .button{padding:0 12px;font-size:14px}
+  .segments{gap:5px}
+  .segments button,.segments:lang(en) button{padding-inline:7px;font-size:13px}
+  .mobile-nav{width:32px}
+}

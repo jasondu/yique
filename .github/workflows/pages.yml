@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      - 'scripts/site.py'
+      - 'Tests/website.py'
+      - 'Tests/website.js'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -25,13 +28,17 @@ jobs:
       - name: Check website
         run: |
           node --check website/site.js
+          node --check website/detect.js
+          python3 scripts/site.py
+          python3 Tests/website.py
+          node Tests/website.js
           for file in index.html style.css assets/lake.webp assets/yique.png; do
-            test -s "website/$file"
+            test -s ".build/site/$file"
           done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: website
+          path: .build/site
 
   deploy:
     needs: build

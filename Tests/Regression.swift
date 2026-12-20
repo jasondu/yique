@@ -32,6 +32,7 @@ import AppKit
             try await native()
             return
         }
+        try localizationChecks()
         let suite = "test.yique." + UUID().uuidString
         let defaults = UserDefaults(suiteName:suite)!
         defer { defaults.removePersistentDomain(forName:suite) }

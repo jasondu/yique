@@ -30,9 +30,9 @@ struct Card: Identifiable {
                  automatic: Bool = false, key: String? = nil, reuse: Bool = false) {
         error = ""
         decline()
-        guard !text.clean.isEmpty else { error = "请输入要翻译的文字"; return }
-        guard direction.source != direction.target else { error = "请选择不同的源语言和目标语言"; return }
-        guard !models.isEmpty else { error = "请先选择模型"; return }
+        guard !text.clean.isEmpty else { error = L("input.empty"); return }
+        guard direction.source != direction.target else { error = L("direction.same"); return }
+        guard !models.isEmpty else { error = L("model.required"); return }
         let jobs = models.map { Job(model:$0,text:text,direction:direction,prompt:prompt) }
         temporaryKey = key
         if let signature = Job.consent(models), !store.value.approved.contains(signature) {
@@ -85,7 +85,7 @@ struct Card: Identifiable {
     func retry(_ card: Card) {
         guard pending.isEmpty, let index = cards.firstIndex(where: { $0.attempt == card.attempt }) else { return }
         if let signature = Job.consent(cards.map({ $0.job.model })), !store.value.approved.contains(signature) {
-            error = "接收方确认已清除，请重新翻译"
+            error = L("consent.cleared")
             return
         }
         tasks.removeValue(forKey:card.id)?.cancel()
@@ -130,8 +130,8 @@ struct AppleTask: View {
     var body: some View {
         VStack(alignment:.leading) {
             if card.phase == .download {
-                Text("需下载 \(Direction.name(card.job.direction.source)) 和 \(Direction.name(card.job.direction.target)) 语言包。下载后可离线翻译。")
-                Button("打开系统下载") {
+                Text(L("packs.download", Direction.name(card.job.direction.source), Direction.name(card.job.direction.target)))
+                Button(L("packs.open")) {
                     board.receive(card.attempt,.loading)
                     config = .init(source:source,target:target)
                 }
@@ -143,7 +143,7 @@ struct AppleTask: View {
             switch status {
             case .installed: config = .init(source:source,target:target)
             case .supported: board.receive(card.attempt,.download)
-            default: board.receive(card.attempt,.failed("Apple 不支持此语言对，请手动调整语言"))
+            default: board.receive(card.attempt,.failed(L("packs.unsupported")))
             }
         }
         .translationTask(config) { session in
@@ -151,10 +151,10 @@ struct AppleTask: View {
                 try await session.prepareTranslation()
                 try Task.checkCancellation()
                 let response = try await session.translate(card.job.text)
-                guard !response.targetText.clean.isEmpty else { throw Problem("没有译文") }
+                guard !response.targetText.clean.isEmpty else { throw Problem(L("packs.empty")) }
                 board.receive(card.attempt,.ready,response.targetText)
             } catch {
-                board.receive(card.attempt,.failed("本地翻译未完成，请检查语言包或重试。"))
+                board.receive(card.attempt,.failed(L("packs.failed")))
             }
         }
     }

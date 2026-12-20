@@ -133,6 +133,18 @@ extension Regression {
         defer { defaults.removePersistentDomain(forName:suite); scratch.releaseGlobally() }
         let app = App(defaults:defaults,extractionPasteboard:scratch)
         defer { app.dismiss(); app.cropper.cancel() }
+        app.item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(app.item) }
+        app.store.changed = { [weak app] in app?.menu() }
+        app.preferences(0)
+        for language in ["en","ja","ko","zh-Hant","zh-Hans"] {
+            app.store.setInterface(language)
+            try await Task.sleep(for:.milliseconds(250))
+            let menu = app.item.menu?.items ?? []
+            check(app.settings?.title == L("settings.title") && menu.contains { $0.title.hasPrefix(Action.read.title) } &&
+                  app.store.value.scenes[0].name == L("scene.daily"), "live settings and menu in " + language)
+        }
+        app.settings?.close()
         for index in [0,2,3,4,1] {
             app.preferences(index)
             try await Task.sleep(for:.milliseconds(220))
@@ -236,6 +248,9 @@ extension Regression {
             let second = Model(name:"Fast",base:base,model:"sse")
             app.store.update { $0.models += [first,second] }
             let state = Session(.capture,app.store)
+            // The timeout is longer than a typical interaction. Outside clicks
+            // must not dismiss this fixture before the retry assertion.
+            state.pinned = true
             state.override = [first.id,second.id]
             app.recognize(state,region)
             await app.ocr?.value
@@ -250,10 +265,10 @@ extension Regression {
             let token = state.board.cards[1].attempt
             // Wait for the real URLSession timeout, without shortening the production configuration.
             for _ in 0..<550 {
-                if state.board.cards.first?.phase.busy == false { break }
+                if state.board.cards.first?.phase.busy != true { break }
                 try await Task.sleep(for:.milliseconds(100))
             }
-            check(state.board.cards.first?.phase == .failed("请求超时，请重试") &&
+            check(state.board.cards.first?.phase == .failed(L("request.timeout")) &&
                   state.board.cards[1].complete && state.board.cards[1].attempt == token,
                   "first OCR model times out without disturbing the completed second card")
             state.board.retry(state.board.cards[0])
