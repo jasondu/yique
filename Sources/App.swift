@@ -13,10 +13,15 @@ import ServiceManagement
     let action: Action
     var target: WriteTarget?
     var original = ""
-    @Published var source = ""; @Published var destination = ""; @Published var text = ""; @Published var notice = ""
+    @Published var source = ""
+    @Published var destination = ""
+    @Published var text = ""
+    @Published var notice = ""
     @Published var sceneID: String
     @Published var override: [String]?
-    @Published var pinned = false; @Published var expanded = false; @Published var recognizing = false
+    @Published var pinned = false
+    @Published var expanded = false
+    @Published var recognizing = false
     @Published var permission = false
     init(_ action: Action, _ store: Store) {
         self.action = action
@@ -28,23 +33,24 @@ import ServiceManagement
     var scene: SceneConfig? { store.value.scenes.first { $0.id == sceneID } }
     var ids: [String] { override ?? (scene?.follow == true ? [store.value.global] : scene?.ids ?? []) }
     var direction: Direction { Direction(text,source:source,target:destination) }
-    func translate(initial: Bool = false, reuse: Bool = false) {
+    func translate(initial: Bool = false) {
         notice = ""
         do {
             guard let scene else { throw Problem("请重新选择场景") }
             let (models,prompt) = try store.value.resolve(scene,override:override)
             let automatic = initial && action == .replace && target != nil && store.value.direct && store.value.replaced
-            board.request(text:text,direction:direction,models:models,prompt:prompt,automatic:automatic,reuse:reuse)
+            board.request(text:text,direction:direction,models:models,prompt:prompt,automatic:automatic,reuse:board.cards.map(\.id) != ids)
         } catch { board.error = error.localizedDescription }
     }
     func replace(_ card: Card) {
         guard card.complete, board.cards.contains(where:{ $0.attempt == card.attempt && $0.complete }),
               action == .replace, text.identical(original) else { return }
-        if target?.write(card.output) == true {
+        let written = target?.write(card.output) == true
+        target = nil
+        if written {
             notice = "已替换所选文字"
             if !store.value.replaced { store.update { $0.replaced = true } }
         } else { notice = "焦点或选区已改变，无法安全写入。请复制译文。" }
-        target = nil
     }
 }
 

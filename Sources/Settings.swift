@@ -184,6 +184,7 @@ struct ModelSettings: View {
             }.formStyle(.grouped)
         }
         .onChange(of:draft) { board.clear() }
+        .onChange(of:draft.base) { key = "" }
         .onChange(of:key) { board.clear() }
         .onChange(of:clear) { board.clear() }
         .onDisappear { board.clear(); key = "" }

@@ -36,7 +36,7 @@ class Mock(BaseHTTPRequestHandler):
             if model == "auth":
                 self.send_error(401)
                 return
-            if model == "cancel":
+            if model in ["cancel", "timeout"]:
                 time.sleep(1)
             self.send_response(200)
             if model in ["sse", "broken"]:
@@ -63,5 +63,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Mock) as server:
     subprocess.run([".build/regression", str(server.server_port)], timeout=50, check=True)
     server.shutdown()
 assert not errors, errors
-assert calls == Counter(sse=1, slow=2, broken=1, auth=1, redirect=1, cancel=1), calls
+assert calls == Counter(sse=1, slow=2, broken=1, auth=1, redirect=1, cancel=1, timeout=1), calls
 print("PASS  loopback request bodies and exact per-model request counts", dict(calls))

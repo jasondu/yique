@@ -16,6 +16,14 @@ import AppKit
         throw Problem("Timed out waiting for card")
     }
     @MainActor static func main() async throws {
+        if CommandLine.arguments.contains("--panel") {
+            panelTest()
+            return
+        }
+        if CommandLine.arguments.contains("--native") {
+            try await native()
+            return
+        }
         let suite = "test.yique." + UUID().uuidString
         let defaults = UserDefaults(suiteName:suite)!
         defer { defaults.removePersistentDomain(forName:suite) }
@@ -124,6 +132,11 @@ import AppKit
             else { check(false,word) }
         }
         check(autoWrites == 1 && !board.cards.contains(where:\.complete),"failures cannot write")
+        do {
+            let timeout = Job(model:model("timeout"),text:sample,direction:direction,prompt:prompt)
+            _ = try await Client.translate(timeout,key:"",timeout:0.25) { _ in }
+            check(false,"timeout")
+        } catch { check(error.localizedDescription.contains("超时"),"timeout with retry message") }
         let data = defaults.data(forKey:"settings")!
         check(!String(decoding:data,as:UTF8.self).contains(sample),"no source retained")
         print("Passed \(passed) checks")

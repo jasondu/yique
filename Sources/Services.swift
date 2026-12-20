@@ -146,7 +146,7 @@ enum Client {
         if let reason = choice.finish_reason, reason != "stop" { throw Problem("输出不完整，请缩短原文或更换模型") }
         return choice.message?.content ?? choice.delta?.content ?? ""
     }
-    static func translate(_ job: Job, key: String, progress: @escaping @MainActor (String) -> Void) async throws -> String {
+    static func translate(_ job: Job, key: String, timeout: TimeInterval = 40, progress: @escaping @MainActor (String) -> Void) async throws -> String {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpShouldSetCookies = false
@@ -154,7 +154,8 @@ enum Client {
         config.timeoutIntervalForResource = 120
         let session = URLSession(configuration:config,delegate:NoRedirect(),delegateQueue:nil)
         defer { session.invalidateAndCancel() }
-        let request = try request(job,key:key)
+        var request = try request(job,key:key)
+        request.timeoutInterval = timeout
         do {
             try Task.checkCancellation()
             let (bytes, response) = try await session.bytes(for:request)

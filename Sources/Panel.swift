@@ -107,7 +107,10 @@ struct Results: View {
             }
             if card.job.model.local && card.phase.busy { AppleTask(board:board,card:card) }
             if !card.output.isEmpty {
-                Text(card.output).font(.system(size:16)).lineSpacing(4)
+                Group {
+                    if card.complete { Text(card.output).textSelection(.enabled) }
+                    else { Text(card.output) }
+                }.font(.system(size:16)).lineSpacing(4)
                     .fixedSize(horizontal:false,vertical:true)
             }
             switch card.phase {
@@ -178,13 +181,14 @@ struct PanelView: View {
         }
     }
     @ViewBuilder func content(_ width: CGFloat) -> some View {
+        let direction = board.cards.first?.job.direction ?? board.pending.first?.direction
         HStack {
-            language($state.source,automatic:"自动识别")
+            language($state.source,automatic:direction.map { Direction.name($0.source) + "（自动）" } ?? "自动识别")
             Image(systemName:"arrow.right").foregroundStyle(.secondary)
-            language($state.destination,automatic:"自动目标")
+            language($state.destination,automatic:direction.map { Direction.name($0.target) + "（自动）" } ?? "自动目标")
             Spacer()
             Button(state.action == .input && board.cards.isEmpty ? "翻译 ↵" : "重新翻译") {
-                state.translate(reuse:board.cards.map(\.id) != state.ids)
+                state.translate()
             }.buttonStyle(.borderedProminent)
         }
         if canEdit {
@@ -207,7 +211,9 @@ struct PanelView: View {
             } label: {
                 Text(state.ids.count > 1 ? "\(state.ids.count) 个模型" : store.value.models.first { $0.id == state.ids.first }?.name ?? "选择模型")
             }
-            Button("对比") { board.disarm(); choices = state.ids; comparing = true }
+            Button("对比") { board.disarm()
+                choices = state.ids.filter { id in store.value.models.contains { $0.id == id && $0.enabled } }
+                comparing = true }
                 .popover(isPresented:$comparing) {
                     VStack(alignment:.leading,spacing:10) {
                         Text("按勾选顺序对比").font(.headline)
@@ -222,6 +228,9 @@ struct PanelView: View {
         }
         if let scene = state.scene {
             if let resolved = try? store.value.resolve(scene,override:state.override) {
+                if !board.cards.isEmpty && (board.cards.map(\.id) != state.ids || board.cards.first?.job.prompt != resolved.1) {
+                    Text("选择已更改。下方保留原结果，点“重新翻译”应用新选择。").foregroundStyle(.secondary)
+                }
                 Text(resolved.0.map { "\($0.name) · \($0.destination)" }.joined(separator:"\n"))
                     .font(.caption).foregroundStyle(.secondary)
             } else {

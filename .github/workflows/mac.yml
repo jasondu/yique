@@ -33,7 +33,7 @@ jobs:
           swiftc --version
           sw_vers
           for file in scripts/*.sh; do bash -n "$file"; done
-          bash scripts/formula.sh "$version" "$(printf '%064d' 0)" | ruby -c
+          bash scripts/source.sh "$RUNNER_TEMP/source-check"
           git diff --check
       - run: bash scripts/test.sh
       - run: bash scripts/build.sh
@@ -62,10 +62,7 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           version=$(cat VERSION)
           test "$GITHUB_REF_NAME" = "v$version"
-          mkdir release
-          git archive --format=tar.gz --prefix="yique-$version/" -o "release/yique-$version.tar.gz" HEAD
-          echo "Commit $(git rev-parse HEAD) · $(uname -m) · macOS 15+" > release/BUILD.txt
-          cat docs/KNOWN_ISSUES.md >> release/BUILD.txt
+          bash scripts/source.sh release
       - if: vars.ENABLE_DMG == 'true'
         run: bash scripts/build.sh
       - if: vars.ENABLE_DMG == 'true'

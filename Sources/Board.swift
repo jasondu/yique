@@ -29,24 +29,29 @@ struct Card: Identifiable {
     func request(text: String, direction: Direction, models: [Model], prompt: Prompt,
                  automatic: Bool = false, key: String? = nil, reuse: Bool = false) {
         error = ""
-        self.automatic = false
+        decline()
         guard !text.clean.isEmpty else { error = "请输入要翻译的文字"; return }
         guard direction.source != direction.target else { error = "请选择不同的源语言和目标语言"; return }
         guard !models.isEmpty else { error = "请先选择模型"; return }
         let jobs = models.map { Job(model:$0,text:text,direction:direction,prompt:prompt) }
         temporaryKey = key
-        self.automatic = automatic && models.count == 1
         if let signature = Job.consent(models), !store.value.approved.contains(signature) {
             pending = jobs
             reusePending = reuse
-        } else { begin(jobs,reuse:reuse) }
+            automaticPending = automatic && models.count == 1
+        } else {
+            self.automatic = automatic && models.count == 1
+            begin(jobs,reuse:reuse)
+        }
     }
     private var reusePending = false
+    private var automaticPending = false
     func approve() {
         let jobs = pending
         guard !jobs.isEmpty, let signature = Job.consent(jobs.map(\.model)) else { return }
         store.update { $0.approved.insert(signature) }
         pending = []
+        automatic = automaticPending
         begin(jobs,reuse:reusePending)
     }
     func decline() { pending = []; temporaryKey = nil; automatic = false }
@@ -59,7 +64,7 @@ struct Card: Identifiable {
         }
         for card in cards where !card.complete { launch(card) }
     }
-    func disarm() { automatic = false; pending = [] }
+    func disarm() { decline() }
     private func cancelTasks() {
         tasks.values.forEach { $0.cancel() }
         tasks.removeAll()
@@ -78,7 +83,11 @@ struct Card: Identifiable {
     }
     func stopAll() { for card in cards { stop(card.id) } }
     func retry(_ card: Card) {
-        guard let index = cards.firstIndex(where: { $0.attempt == card.attempt }) else { return }
+        guard pending.isEmpty, let index = cards.firstIndex(where: { $0.attempt == card.attempt }) else { return }
+        if let signature = Job.consent(cards.map({ $0.job.model })), !store.value.approved.contains(signature) {
+            error = "接收方确认已清除，请重新翻译"
+            return
+        }
         tasks.removeValue(forKey:card.id)?.cancel()
         automatic = false
         let next = Card(job:card.job)

@@ -24,6 +24,9 @@ struct Region {
         config.showsCursor = false
         try Task.checkCancellation()
         let image = try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:config)
+        return try Self.ocr(image)
+    }
+    static func ocr(_ image: CGImage) throws -> String {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["zh-Hans","en-US","zh-Hant","ja-JP","ko-KR"]
