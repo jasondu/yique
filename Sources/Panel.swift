@@ -197,6 +197,9 @@ struct PanelView: View {
                 .frame(height:88).clipShape(RoundedRectangle(cornerRadius:9))
             if state.action == .input {
                 Text("回车翻译   ·   ⇧ 回车换行").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("请核对识别出的表情和符号。可编辑上方原文，按回车重新翻译。")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
         }
         HStack {

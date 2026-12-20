@@ -16,7 +16,7 @@ import AppKit
         throw Problem("Timed out waiting for card")
     }
     @MainActor static func main() async throws {
-        if CommandLine.arguments.contains("--desktop") || CommandLine.arguments.contains("--editor") {
+        if CommandLine.arguments.contains(where: { ["--desktop","--editor","--fixture-capture"].contains($0) }) {
             desktop()
             return
         }

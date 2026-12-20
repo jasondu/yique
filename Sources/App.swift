@@ -294,7 +294,12 @@ import ServiceManagement
     }
     func clickAway() {
         guard let session else { return }
-        if session.action == .replace { session.target = nil; session.board.disarm(); session.notice = "已切换焦点，仅可复制译文。" }
+        // Only a pending write can lose its target. Preserve the outcome after confirmation.
+        if session.action == .replace, session.target != nil {
+            session.target = nil
+            session.board.disarm()
+            session.notice = "已切换焦点，仅可复制译文。"
+        }
         guard !session.pinned else { return }
         if session.action == .read || session.action == .capture || session.action == .extract { dismiss() }
     }

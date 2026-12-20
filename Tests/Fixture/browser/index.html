@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>译雀 · 浏览器取词验收</title>
+<style>
+  body { margin: 5vh auto; max-width: 800px; padding: 0 24px; color: #163c43; font: 17px/1.6 system-ui }
+  output { display: block; color: #006353; margin: 16px 0 }
+  button { cursor: pointer; margin: 0 6px 12px 0; border: 1px solid #a4c9c2; padding: 8px 15px;
+           background: #edf9f5; color: inherit; border-radius: 10px; font: inherit }
+  textarea { box-sizing: border-box; width: 100%; padding: 12px; font: 19px/1.5 system-ui }
+  p { font-size: 32px; margin: 18px 0 }
+</style>
+<h1>译雀 · 浏览器取词验收</h1>
+<div>本地例句，无发送功能。按 ⌥D 划词，⌥S 截图，⌥R 预览替换。</div>
+<output id="state"></output>
+<button id="read">选中英文正文</button>
+<button id="first">选中第 1 框</button>
+<button id="second">选中第 2 框</button>
+<button id="reset">重置例句</button>
+<p lang="en" id="sentence" tabindex="-1">The rollout has been paused.</p>
+<textarea aria-label="第 1 框" spellcheck="false"></textarea>
+<textarea aria-label="第 2 框" spellcheck="false"></textarea>
+<script>
+const fields = [...document.querySelectorAll('textarea')];
+const prefix = 'Hi 👋, ', sample = '这个问题已经修复，请再检查一下。', suffix = ' Thanks! https://example.com';
+const original = prefix + sample + suffix;
+const sentence = document.querySelector('#sentence');
+function report() {
+  const field = document.activeElement;
+  const selection = fields.includes(field)
+    ? field.value.slice(field.selectionStart, field.selectionEnd) : getSelection().toString();
+  const results = fields.map((f, i) => '第' + (i + 1) + '框' + (f.value === original ? '原文未变' :
+    (f.value.startsWith(prefix) && f.value.endsWith(suffix) ? '正文变化，首尾保留' : '首尾已变化')));
+  document.querySelector('#state').textContent = [
+    document.hasFocus() ? '页面有焦点' : '页面无焦点',
+    selection === sample ? '已选中文句' : selection === sentence.textContent ? '已选英文句' : '未选中完整例句',
+    ...results
+  ].join(' · ');
+}
+function read() {
+  sentence.focus();
+  const range = document.createRange();
+  range.selectNodeContents(sentence);
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  report();
+}
+function reset() {
+  fields.forEach(field => { field.value = original; });
+  read();
+}
+for (const [i, id] of ['first', 'second'].entries()) {
+  document.getElementById(id).onclick = () => {
+    fields[i].focus();
+    fields[i].setSelectionRange(prefix.length, prefix.length + sample.length);
+    report();
+  };
+}
+document.querySelector('#read').onclick = read;
+document.querySelector('#reset').onclick = reset;
+for (const event of ['selectionchange', 'input', 'focus', 'blur']) window.addEventListener(event, report, true);
+reset();
+</script>
+</html>

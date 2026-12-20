@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 import Translation
 import SwiftUI
 
@@ -42,7 +43,8 @@ extension Regression {
         DispatchQueue.main.async {
             Task { @MainActor in
                 do {
-                    if CommandLine.arguments.contains("--editor") { try await editorChecks() }
+                    if CommandLine.arguments.contains("--fixture-capture") { try await fixtureCapture() }
+                    else if CommandLine.arguments.contains("--editor") { try await editorChecks() }
                     else { try await desktopChecks() }
                     print("Passed \(passed) desktop checks")
                     application.terminate(nil)
@@ -54,6 +56,74 @@ extension Regression {
         }
         DispatchQueue.main.asyncAfter(deadline:.now()+80) { exit(1) }
         application.run()
+    }
+
+    // Capture only the separate replacement fixture. Never fall back to the whole display.
+    @MainActor static func fixtureCapture() async throws {
+        guard CGPreflightScreenCaptureAccess() else { throw Problem("测试进程没有录屏权限") }
+        let expected = URL(fileURLWithPath:".build/ReplacementFixture.app").resolvingSymlinksInPath()
+        let bundle = "com.github.jasondu.yique.replacement-fixture"
+        guard let fixture = NSRunningApplication.runningApplications(withBundleIdentifier:bundle)
+            .first(where: { $0.bundleURL?.resolvingSymlinksInPath().path == expected.path }) else {
+            throw Problem("请先启动本项目的 ReplacementFixture.app")
+        }
+        let content = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
+        guard let window = content.windows.first(where: {
+            $0.owningApplication?.processID == fixture.processIdentifier && $0.title == "译雀 · 安全替换测试"
+        }), let display = content.displays.first(where: { $0.frame.contains(window.frame) }),
+            let screen = NSScreen.screens.first(where: {
+                $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 == display.displayID
+            }) else { throw Problem("请重置例句并将测试窗口完整移到一块显示器内") }
+        // The second editor is 143 points above the bottom of the fixed-size content view.
+        let rect = CGRect(x:window.frame.minX - display.frame.minX + 20,
+                          y:window.frame.maxY - display.frame.minY - 143 - 80,width:660,height:80)
+        let region = Region(display:display.displayID,rect:rect,scale:screen.backingScaleFactor,
+                            anchor:CGPoint(x:screen.frame.minX + rect.minX,y:screen.frame.maxY - rect.maxY),
+                            isolatedWindow:window.windowID)
+        let suite = "test.yique.capture." + UUID().uuidString
+        let defaults = UserDefaults(suiteName:suite)!
+        let scratch = NSPasteboard.withUniqueName()
+        let app = App(defaults:defaults,extractionPasteboard:scratch)
+        defer { app.dismiss(); scratch.releaseGlobally(); defaults.removePersistentDomain(forName:suite) }
+        let extraction = Session(.extract,app.store)
+        app.recognize(extraction,region)
+        await app.ocr?.value
+        let text = scratch.string(forType:.string) ?? ""
+        check(text.contains("修复") && text.contains("检查") && text.contains("example.com") &&
+              extraction.board.cards.isEmpty,"separate editor mixed-language OCR to private pasteboard")
+        app.dismiss()
+        let before = scratch.changeCount
+        let capture = Session(.capture,app.store)
+        capture.override = ["apple"]
+        app.recognize(capture,region)
+        await app.ocr?.value
+        check(capture.text == text && capture.direction.source == "zh-Hans" && capture.direction.target == "en",
+              "screenshot translation recognizes the same source and language")
+        try await waitFor { capture.board.cards.first?.complete == true }
+        let output = capture.board.cards[0].output.lowercased()
+        check((output.contains("fix") || output.contains("resolv")) && scratch.changeCount == before,
+              "Apple translates external window without copying the result")
+        func sourceEditor(_ view: NSView) -> SourceEditor? {
+            if let editor = view as? SourceEditor { return editor }
+            for child in view.subviews {
+                if let editor = sourceEditor(child) { return editor }
+            }
+            return nil
+        }
+        guard let root = app.panel?.contentView, let editor = sourceEditor(root) else {
+            throw Problem("截图原文编辑器未显示")
+        }
+        let corrected = "这个问题已经修复，请再检查一下。"
+        editor.string = corrected
+        editor.didChangeText()
+        check(capture.text == corrected && capture.board.cards.isEmpty,
+              "editing OCR text removes the previous translation")
+        let enter = NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,
+            windowNumber:0,context:nil,characters:"\r",charactersIgnoringModifiers:"\r",isARepeat:false,keyCode:36)!
+        editor.keyDown(with:enter)
+        try await waitFor { capture.board.cards.first?.complete == true }
+        check(capture.board.cards[0].job.text == corrected && scratch.changeCount == before,
+              "Return retranslates the corrected text without recapturing or copying")
     }
 
     @MainActor static func desktopChecks() async throws {

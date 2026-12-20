@@ -109,9 +109,22 @@ extension Regression {
         check(first.string == full && state.target != nil,"first replacement always previews")
         state.replace(result)
         check(app.store.value.replaced && state.notice == "已替换所选文字", "verified write enables opt-in")
+        app.clickAway()
+        check(state.notice == "已替换所选文字", "clicking outside after a completed write preserves the outcome")
         check(first.string == prefix + result.output + suffix && second.string == full,"exact AX replacement preserves prefix, signature and link")
         app.dismiss()
         first.string = full
+        try await select(first)
+        let pending = Session(.replace,app.store)
+        pending.target = try Selection.read(replace:true).target
+        pending.text = sample
+        pending.original = sample
+        app.show(pending,anchor:nil)
+        pending.translate(initial:true)
+        app.clickAway()
+        check(pending.target == nil && pending.notice.contains("已切换焦点") && first.string == full,
+              "outside click still revokes an unconfirmed write")
+        app.dismiss()
         try await select(first)
         app.store.update { $0.direct = true }
         let fresh = try Selection.read(replace:true)
