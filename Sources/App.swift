@@ -1,10 +1,10 @@
 import SwiftUI
 import ServiceManagement
 
-@MainActor func copyText(_ value: String) {
+@MainActor func copyText(_ value: String, to pasteboard: NSPasteboard = .general) {
     guard !value.clean.isEmpty else { return }
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(value,forType:.string)
+    pasteboard.clearContents()
+    pasteboard.setString(value,forType:.string)
 }
 
 @MainActor final class Session: ObservableObject {
@@ -55,7 +55,13 @@ import ServiceManagement
 }
 
 @MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableObject {
-    let store = Store()
+    let store: Store
+    let extractionPasteboard: NSPasteboard
+    init(defaults: UserDefaults = .standard, extractionPasteboard: NSPasteboard = .general) {
+        store = Store(defaults:defaults)
+        self.extractionPasteboard = extractionPasteboard
+        super.init()
+    }
     let hotKeys = HotKeys()
     let cropper = Cropper()
     var item: NSStatusItem!
@@ -218,7 +224,7 @@ import ServiceManagement
                 state.recognizing = false
                 if text.isEmpty { state.notice = "没有识别到文字，请重新框选"; return }
                 if state.action == .extract {
-                    copyText(text)
+                    copyText(text,to:extractionPasteboard)
                     state.notice = "已复制"
                     try await Task.sleep(for:.seconds(1))
                     if state === session { dismiss() }

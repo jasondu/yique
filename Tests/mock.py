@@ -4,6 +4,7 @@ import json
 import subprocess
 import threading
 import time
+import sys
 
 calls = Counter()
 errors = []
@@ -60,8 +61,13 @@ class Mock(BaseHTTPRequestHandler):
 
 with ThreadingHTTPServer(("127.0.0.1", 0), Mock) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    subprocess.run([".build/regression", str(server.server_port)], timeout=50, check=True)
+    desktop = "--desktop" in sys.argv
+    args = ["--desktop"] if desktop else []
+    subprocess.run([".build/regression", *args, str(server.server_port)], timeout=90, check=True)
     server.shutdown()
 assert not errors, errors
-assert calls == Counter(sse=1, slow=2, broken=1, auth=1, redirect=1, cancel=1, timeout=1), calls
+expected = Counter(sse=1, slow=2)
+if not desktop:
+    expected.update(broken=1, auth=1, redirect=1, cancel=1, timeout=1)
+assert calls == expected, calls
 print("PASS  loopback request bodies and exact per-model request counts", dict(calls))

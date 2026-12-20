@@ -16,6 +16,14 @@ import AppKit
         throw Problem("Timed out waiting for card")
     }
     @MainActor static func main() async throws {
+        if CommandLine.arguments.contains("--desktop") {
+            desktop()
+            return
+        }
+        if CommandLine.arguments.contains("--hotkeys") {
+            try testKeys()
+            return
+        }
         if CommandLine.arguments.contains("--panel") {
             panelTest()
             return

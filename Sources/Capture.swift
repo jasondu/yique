@@ -7,6 +7,7 @@ struct Region {
     let rect: CGRect
     let scale: CGFloat
     let anchor: CGPoint
+    var isolatedWindow: CGWindowID?
     static func flipped(_ rect: CGRect, height: CGFloat) -> CGRect {
         CGRect(x:rect.minX,y:height-rect.maxY,width:rect.width,height:rect.height)
     }
@@ -15,8 +16,16 @@ struct Region {
         guard let screen = content.displays.first(where: { $0.displayID == display }) else {
             throw Problem("显示器已断开，请重新框选")
         }
-        let excluded = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        let filter = SCContentFilter(display:screen,excludingApplications:excluded,exceptingWindows:[])
+        let filter: SCContentFilter
+        if let isolatedWindow {
+            guard let window = content.windows.first(where:{ $0.windowID == isolatedWindow }) else {
+                throw Problem("选定窗口已关闭，请重新框选")
+            }
+            filter = SCContentFilter(display:screen,including:[window])
+        } else {
+            let excluded = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+            filter = SCContentFilter(display:screen,excludingApplications:excluded,exceptingWindows:[])
+        }
         let config = SCStreamConfiguration()
         config.sourceRect = rect
         config.width = Int((rect.width * scale).rounded())

@@ -59,7 +59,7 @@ jobs:
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${TAG#v}"
           "$app/Contents/MacOS/Yique" --smoke-test
           brew list --versions yique | grep -F "${TAG#v}"
-          brew uninstall "$formula"
+          brew uninstall --force "$formula"
       - uses: actions/upload-artifact@v6
         with:
           name: tested-formula

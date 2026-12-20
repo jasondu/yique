@@ -35,6 +35,7 @@ brew upgrade --build-from-source "$formula"
 brew test "$formula"
 bash scripts/smoke.sh "$app"
 test "$(defaults read com.github.jasondu.yique RehearsalMarker)" = preserve
-brew uninstall "$formula"
+brew uninstall --force "$formula"
 test ! -e "$app"
+test ! -d "$(brew --cellar)/yique"
 brew untap "$tap"
