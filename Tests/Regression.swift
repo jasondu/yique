@@ -98,6 +98,18 @@ import AppKit
         let firstRead = Session(.read,restarted)
         firstRead.override = ["apple"]
         check(Session(.read,restarted).ids == [b.id],"temporary override ends with first selection")
+        func webAncestor(_ roles: [String?]) -> Int? {
+            Selection.webArea(from:0,role:{ roles[$0] },parent:{ $0 + 1 < roles.count ? $0 + 1 : nil })
+        }
+        check(webAncestor(["AXStaticText","AXGroup","AXWebArea","AXWebArea"]) == 2,
+              "only the nearest web area owns a paragraph selection")
+        check(webAncestor(["AXWebArea"]) == 0, "web content can have direct focus")
+        for barrier in ["AXTextField","AXTextArea","AXComboBox","AXButton","AXWindow",nil] {
+            check(webAncestor(["AXGroup",barrier,"AXWebArea"]) == nil,
+                  "web selection cannot cross an input, control or protected ancestor")
+        }
+        check(Selection.webArea(from:0,role:{ _ in "AXGroup" },parent:{ $0 }) == nil,
+              "cyclic web parents stop at the traversal limit")
         let original = Snapshot(pid:1,title:"A",range:NSRange(location:2,length:1),selection:"x",value:"a x")
         for other in [Snapshot(pid:2,title:"A",range:original.range,selection:"x",value:"a x"),
                       Snapshot(pid:1,title:"B",range:original.range,selection:"x",value:"a x"),

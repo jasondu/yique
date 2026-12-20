@@ -11,6 +11,11 @@ private func element(_ app: AXUIElement, _ key: String) -> AXUIElement? {
     return (ref as! AXUIElement)
 }
 
+private func protectedInput(_ node: AXUIElement) -> Bool {
+    attribute(node,kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole ||
+        attribute(node,"AXProtectedContent") as? Bool == true
+}
+
 struct Snapshot: Equatable {
     let pid: pid_t
     let title: String
@@ -45,8 +50,7 @@ struct Selection {
         var node: AXUIElement? = field
         for _ in 0..<6 {
             guard let current = node else { break }
-            if attribute(current,kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole ||
-               attribute(current,"AXProtectedContent") as? Bool == true {
+            if protectedInput(current) {
                 throw Problem("已保护的输入区域，不能取词或替换")
             }
             node = element(current,kAXParentAttribute)
@@ -60,9 +64,45 @@ struct Selection {
               AXValueGetValue(raw as! AXValue,.cfRange,&range), range.location >= 0, range.length > 0 else { return nil }
         return (raw,NSRange(location:range.location,length:range.length))
     }
+    // Safari may expose a paragraph as the focused group, with the actual selection
+    // represented by an opaque WebKit text marker range on its containing web area.
+    static func webArea<Node>(from field: Node, role: (Node) -> String?, parent: (Node) -> Node?) -> Node? {
+        var node: Node? = field
+        for _ in 0..<16 {
+            guard let current = node, let kind = role(current) else { return nil }
+            switch kind {
+            case "AXWebArea": return current
+            case "AXGroup", "AXStaticText", "AXLink", "AXHeading", "AXList", "AXListItem",
+                 "AXTable", "AXRow", "AXCell", "AXBlockQuote", "AXParagraph":
+                node = parent(current)
+            default: return nil
+            }
+        }
+        return nil
+    }
+
+    private static func safariSelection(_ field: AXUIElement, pid: pid_t) -> String? {
+        guard NSRunningApplication(processIdentifier:pid)?.bundleIdentifier == "com.apple.Safari",
+              let area = webArea(from:field,role:{ node in
+                  protectedInput(node) ? nil : attribute(node,kAXRoleAttribute) as? String
+              },parent:{ element($0,kAXParentAttribute) }),
+              let markers = attribute(area,"AXSelectedTextMarkerRange") else { return nil }
+        var result: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(area,"AXStringForTextMarkerRange" as CFString,
+                                                         markers,&result) == .success,
+              let text = result as? String, !text.clean.isEmpty,
+              let (currentPID,_,current) = try? focused(), currentPID == pid, CFEqual(current,field)
+        else { return nil }
+        return text
+    }
+
     static func read(replace: Bool) throws -> Self {
         let (pid,app,field) = try focused()
-        guard let text = attribute(field,kAXSelectedTextAttribute) as? String else {
+        let selected = attribute(field,kAXSelectedTextAttribute) as? String
+        if !replace, selected?.isEmpty != false, let text = safariSelection(field,pid:pid) {
+            return Selection(text:text,anchor:nil,target:nil)
+        }
+        guard let text = selected else {
             throw Problem("此应用未提供选区，请选中文字或使用截图翻译")
         }
         guard !text.clean.isEmpty else { throw Problem("请先选中文字") }
