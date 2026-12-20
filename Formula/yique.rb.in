@@ -1,0 +1,30 @@
+class Yique < Formula
+  desc "Menu bar translation and local OCR for macOS"
+  homepage "https://github.com/jasondu/yique"
+  url "https://github.com/jasondu/yique/releases/download/v@VERSION@/yique-@VERSION@.tar.gz"
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  depends_on xcode: ["16.0", :build] unless MacOS::CLT.installed?
+  depends_on macos: :sequoia
+
+  def install
+    system "bash", "scripts/build.sh"
+    prefix.install "dist/Yique.app"
+  end
+
+  def caveats
+    <<~EOS
+      Launch from Finder with Go > Go to Folder:
+        #{opt_prefix}/Yique.app
+      To keep a shortcut, drag the application to your Dock.
+    EOS
+  end
+
+  test do
+    app = prefix/"Yique.app"
+    assert_path_exists app/"Contents/Resources/Yique.icns"
+    system "/usr/bin/codesign", "--verify", "--strict", "--deep", app
+    system app/"Contents/MacOS/Yique", "--smoke-test"
+  end
+end

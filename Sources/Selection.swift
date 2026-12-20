@@ -1,0 +1,169 @@
+import AppKit
+import Carbon
+
+private func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(element,key as CFString,&value) == .success else { return nil }
+    return value
+}
+private func element(_ app: AXUIElement, _ key: String) -> AXUIElement? {
+    guard let ref = attribute(app,key), CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+    return (ref as! AXUIElement)
+}
+
+struct Snapshot: Equatable {
+    let pid: pid_t
+    let title: String
+    let range: NSRange
+    let selection: String
+    let value: String
+    func matches(_ other: Snapshot) -> Bool {
+        self == other && value.identical(other.value) && selection.identical(other.selection) && title.identical(other.title)
+    }
+}
+
+struct Selection {
+    let text: String
+    let anchor: NSPoint?
+    let target: WriteTarget?
+
+    static func focused() throws -> (pid_t,AXUIElement,AXUIElement) {
+        guard !IsSecureEventInputEnabled() else { throw Problem("安全输入中，已停用取词和替换") }
+        guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication else {
+            throw Problem("请在系统设置中允许辅助功能")
+        }
+        let ref = AXUIElementCreateApplication(app.processIdentifier)
+        guard let field = element(ref,kAXFocusedUIElementAttribute) else { throw Problem("无法读取选区，请尝试截图翻译") }
+        var node: AXUIElement? = field
+        for _ in 0..<6 {
+            guard let current = node else { break }
+            if attribute(current,kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole ||
+               attribute(current,"AXProtectedContent") as? Bool == true {
+                throw Problem("已保护的输入区域，不能取词或替换")
+            }
+            node = element(current,kAXParentAttribute)
+        }
+        return (app.processIdentifier,ref,field)
+    }
+
+    static func range(_ field: AXUIElement) -> (CFTypeRef,NSRange)? {
+        var range = CFRange()
+        guard let raw = attribute(field,kAXSelectedTextRangeAttribute), CFGetTypeID(raw) == AXValueGetTypeID(),
+              AXValueGetValue(raw as! AXValue,.cfRange,&range), range.location >= 0, range.length > 0 else { return nil }
+        return (raw,NSRange(location:range.location,length:range.length))
+    }
+    static func read(replace: Bool) throws -> Self {
+        let (pid,app,field) = try focused()
+        guard let text = attribute(field,kAXSelectedTextAttribute) as? String else {
+            throw Problem("此应用未提供选区，请选中文字或使用截图翻译")
+        }
+        guard !text.clean.isEmpty else { throw Problem("请先选中文字") }
+        var anchor: NSPoint?
+        if let (raw,_) = range(field) {
+            var bounds: CFTypeRef?, rect = CGRect.zero
+            if AXUIElementCopyParameterizedAttributeValue(field,kAXBoundsForRangeParameterizedAttribute as CFString,raw,&bounds) == .success,
+               let bounds, CFGetTypeID(bounds) == AXValueGetTypeID(), AXValueGetValue(bounds as! AXValue,.cgRect,&rect),
+               let top = NSScreen.screens.first?.frame.maxY, rect.height > 0 {
+                anchor = NSPoint(x:rect.minX,y:top - rect.maxY)
+            }
+        }
+        return Selection(text:text,anchor:anchor,target:replace ? WriteTarget(pid,app,field,text) : nil)
+    }
+}
+
+// Only monitor editors that expose both a precise write operation and change notifications.
+final class WriteTarget {
+    private let window: AXUIElement
+    private let field: AXUIElement
+    private let state: Snapshot
+    private var observer: AXObserver?
+    private var activeToken: NSObjectProtocol?
+    private var invalid = false
+    private static func snapshot(_ pid: pid_t, _ window: AXUIElement, _ field: AXUIElement) -> Snapshot? {
+        var editable = DarwinBoolean(false)
+        guard let role = attribute(field,kAXRoleAttribute) as? String, [kAXTextFieldRole,kAXTextAreaRole].contains(role),
+              AXUIElementIsAttributeSettable(field,kAXSelectedTextAttribute as CFString,&editable) == .success, editable.boolValue,
+              let (_,range) = Selection.range(field),
+              let value = attribute(field,kAXValueAttribute) as? String,
+              let selection = attribute(field,kAXSelectedTextAttribute) as? String,
+              let title = attribute(window,kAXTitleAttribute) as? String,
+              range.location <= value.utf16.count, range.length <= value.utf16.count - range.location,
+              (value as NSString).substring(with:range).identical(selection) else { return nil }
+        return Snapshot(pid:pid,title:title,range:range,selection:selection,value:value)
+    }
+    init?(_ pid: pid_t, _ app: AXUIElement, _ field: AXUIElement, _ text: String) {
+        guard let window = element(app,kAXFocusedWindowAttribute),
+              let snapshot = Self.snapshot(pid,window,field), snapshot.selection.identical(text) else { return nil }
+        self.window = window
+        self.field = field
+        state = snapshot
+        var observer: AXObserver?
+        guard AXObserverCreate(pid,{ _,_,_,pointer in
+            if let pointer { Unmanaged<WriteTarget>.fromOpaque(pointer).takeUnretainedValue().invalid = true }
+        }, &observer) == .success, let observer else { return nil }
+        self.observer = observer
+        for (item,key) in [(app,kAXFocusedWindowChangedNotification),(app,kAXFocusedUIElementChangedNotification),
+                           (window,kAXTitleChangedNotification),(field,kAXSelectedTextChangedNotification),(field,kAXValueChangedNotification)] {
+            guard AXObserverAddNotification(observer,item,key as CFString,Unmanaged.passUnretained(self).toOpaque()) == .success else { return nil }
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(),AXObserverGetRunLoopSource(observer),.commonModes)
+        activeToken = NSWorkspace.shared.notificationCenter.addObserver(forName:NSWorkspace.didActivateApplicationNotification,
+            object:nil,queue:.main) { [weak self] _ in self?.invalid = true }
+    }
+    deinit {
+        if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(),AXObserverGetRunLoopSource(observer),.commonModes) }
+        if let activeToken { NSWorkspace.shared.notificationCenter.removeObserver(activeToken) }
+    }
+    func write(_ result: String) -> Bool {
+        guard !invalid, !result.clean.isEmpty, let (pid,app,current) = try? Selection.focused(), pid == state.pid,
+              CFEqual(field,current), let focused = element(app,kAXFocusedWindowAttribute), CFEqual(window,focused),
+              let now = Self.snapshot(pid,focused,current), state.matches(now), !invalid,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+        invalid = true
+        return AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,result as CFString) == .success
+    }
+}
+
+final class HotKeys {
+    private var refs: [Action:EventHotKeyRef] = [:]
+    private var handler: EventHandlerRef?
+    var perform: ((Action) -> Void)?
+    static let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init)
+    private static let codes: [UInt32] = [0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6]
+    init() {
+        var event = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(),{ _,event,context in
+            guard let context else { return OSStatus(eventNotHandledErr) }
+            var key = EventHotKeyID()
+            guard GetEventParameter(event,EventParamName(kEventParamDirectObject),EventParamType(typeEventHotKeyID),
+                                    nil,MemoryLayout<EventHotKeyID>.size,nil,&key) == noErr, key.signature == 0x59515145,
+                  Int(key.id) < Action.allCases.count else { return OSStatus(eventNotHandledErr) }
+            let manager = Unmanaged<HotKeys>.fromOpaque(context).takeUnretainedValue()
+            manager.perform?(Action.allCases[Int(key.id)])
+            return noErr
+        },1,&event,Unmanaged.passUnretained(self).toOpaque(),&handler)
+    }
+    func bind(_ action: Action, _ shortcut: Shortcut) throws {
+        var next: EventHotKeyRef?
+        if shortcut.enabled {
+            guard shortcut.option || shortcut.command || shortcut.control, let index = Self.letters.firstIndex(of:shortcut.letter)
+            else { throw Problem("至少选用 ⌘、⌥ 或 ⌃ 中的一项") }
+            var modifiers = 0
+            if shortcut.command { modifiers |= cmdKey }
+            if shortcut.option { modifiers |= optionKey }
+            if shortcut.control { modifiers |= controlKey }
+            if shortcut.shift { modifiers |= shiftKey }
+            let id = EventHotKeyID(signature:0x59515145,id:UInt32(Action.allCases.firstIndex(of:action)!))
+            guard handler != nil, RegisterEventHotKey(Self.codes[index],UInt32(modifiers),id,GetApplicationEventTarget(),0,&next) == noErr
+            else { throw Problem("\(shortcut.label) 冲突，请更换组合。仍可使用菜单。") }
+        }
+        if let old = refs[action] { UnregisterEventHotKey(old) }
+        refs[action] = next
+    }
+    func releaseAll() {
+        for ref in refs.values { UnregisterEventHotKey(ref) }
+        refs.removeAll()
+        if let handler { RemoveEventHandler(handler); self.handler = nil }
+    }
+    deinit { releaseAll() }
+}

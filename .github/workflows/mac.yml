@@ -1,0 +1,107 @@
+name: Mac
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Optional commit SHA to test
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - name: Verify version and scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ $GITHUB_REF == refs/tags/* ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          swiftc --version
+          sw_vers
+          for file in scripts/*.sh; do bash -n "$file"; done
+          bash scripts/formula.sh "$version" "$(printf '%064d' 0)" | ruby -c
+          git diff --check
+      - run: bash scripts/test.sh
+      - run: bash scripts/build.sh
+      - run: bash scripts/smoke.sh
+      - name: Archive internal build
+        run: ditto -c -k --keepParent dist/Yique.app "Yique-$(cat VERSION)-$(uname -m)-internal.zip"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: internal-mac-${{ github.run_id }}
+          path: Yique-*-internal.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'jasondu/yique'
+    runs-on: macos-15
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify ancestry and archive tagged source
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(cat VERSION)
+          test "$GITHUB_REF_NAME" = "v$version"
+          mkdir release
+          git archive --format=tar.gz --prefix="yique-$version/" -o "release/yique-$version.tar.gz" HEAD
+          echo "Commit $(git rev-parse HEAD) · $(uname -m) · macOS 15+" > release/BUILD.txt
+          cat docs/KNOWN_ISSUES.md >> release/BUILD.txt
+      - if: vars.ENABLE_DMG == 'true'
+        run: bash scripts/build.sh
+      - if: vars.ENABLE_DMG == 'true'
+        name: Developer ID signing and notarization
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+          SIGN_IDENTITY: ${{ secrets.SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: bash scripts/notarize.sh
+      - name: Checksums
+        working-directory: release
+        run: shasum -a 256 * > SHA256SUMS && shasum -a 256 -c SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-files
+          path: release/*
+          if-no-files-found: error
+
+  draft:
+    needs: package
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-files
+          path: release
+      - name: Create draft without overwriting existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "译雀 $GITHUB_REF_NAME" --notes-file BUILD.txt

@@ -1,0 +1,89 @@
+name: Homebrew
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published version tag
+        type: string
+        required: true
+permissions:
+  contents: read
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+jobs:
+  install:
+    if: github.repository == 'jasondu/yique' && (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify published source and render Formula
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version=${TAG#v}
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+          source="yique-$version.tar.gz"
+          gh release download "$TAG" -p "$source" -p SHA256SUMS
+          digest=$(shasum -a 256 "$source" | cut -d' ' -f1)
+          grep -Fx "$digest  $source" SHA256SUMS
+          bash scripts/formula.sh "$version" "$digest" > Formula/yique.rb
+          ruby -c Formula/yique.rb
+      - name: Install, upgrade when possible, test and uninstall
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew tap jasondu/yique https://github.com/jasondu/yique
+          tap=$(brew --repo jasondu/yique)
+          formula=jasondu/yique/yique
+          if [[ -f "$tap/Formula/yique.rb" ]]; then
+            brew install --build-from-source "$formula"
+            brew test "$formula"
+            cp Formula/yique.rb "$tap/Formula/"
+            brew upgrade --build-from-source "$formula"
+          else
+            cp Formula/yique.rb "$tap/Formula/"
+            brew install --build-from-source "$formula"
+          fi
+          brew test "$formula"
+          brew list --versions yique | grep -F "${TAG#v}"
+          brew uninstall "$formula"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: tested-formula
+          path: Formula/yique.rb
+  review:
+    needs: install
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/download-artifact@v7
+        with:
+          name: tested-formula
+          path: Formula
+      - name: Open review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          branch="brew/$TAG"
+          git switch -c "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/yique.rb
+          git commit -m "Update Homebrew Formula to $TAG"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "Homebrew $TAG" --body "Verified published source, checksum and clean installation. Review before merging."

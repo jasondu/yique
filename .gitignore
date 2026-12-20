@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+dist/
+.env*
+*.p12
+*.p8
+*.mobileprovision
+*.xcuserstate
