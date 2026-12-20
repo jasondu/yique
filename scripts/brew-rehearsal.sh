@@ -28,6 +28,7 @@ brew install --build-from-source "$formula"
 brew test "$formula"
 app="$(brew --prefix)/opt/yique/Yique.app"
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.0.0
+"$app/Contents/MacOS/Yique" --smoke-test
 defaults write com.github.jasondu.yique RehearsalMarker -string preserve
 render "$version" "$(brew --repo "$tap")"
 brew upgrade --build-from-source "$formula"

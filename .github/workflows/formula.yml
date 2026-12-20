@@ -47,6 +47,7 @@ jobs:
           if [[ -f "$tap/Formula/yique.rb" ]]; then
             brew install --build-from-source "$formula"
             brew test "$formula"
+            "$(brew --prefix)/opt/yique/Yique.app/Contents/MacOS/Yique" --smoke-test
             cp Formula/yique.rb "$tap/Formula/"
             brew upgrade --build-from-source "$formula"
           else
@@ -54,6 +55,9 @@ jobs:
             brew install --build-from-source "$formula"
           fi
           brew test "$formula"
+          app="$(brew --prefix)/opt/yique/Yique.app"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${TAG#v}"
+          "$app/Contents/MacOS/Yique" --smoke-test
           brew list --versions yique | grep -F "${TAG#v}"
           brew uninstall "$formula"
       - uses: actions/upload-artifact@v6

@@ -25,6 +25,8 @@ class Yique < Formula
     app = prefix/"Yique.app"
     assert_path_exists app/"Contents/Resources/Yique.icns"
     system "/usr/bin/codesign", "--verify", "--strict", "--deep", app
-    system app/"Contents/MacOS/Yique", "--smoke-test"
+    assert_predicate app/"Contents/MacOS/Yique", :executable?
+    info = app/"Contents/Info.plist"
+    assert_equal version.to_s, shell_output("/usr/bin/plutil -extract CFBundleShortVersionString raw #{info}").strip
   end
 end
