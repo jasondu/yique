@@ -202,6 +202,8 @@ struct SceneSettings: View {
     @State var draft = SceneConfig.presets[0]
     @State var prompt = Prompt.defaults[0]
     @State var status = ""
+    @State var savedScene: SceneConfig?
+    @State var savedPrompt: Prompt?
     @State var remove = false
     let direction = Direction(sample,source:"en")
     func select(_ scene: SceneConfig) {
@@ -226,8 +228,14 @@ struct SceneSettings: View {
                 if let i = $0.scenes.firstIndex(where:{ $0.id == draft.id }) { $0.scenes[i] = draft }
                 else { $0.scenes.append(draft) }
             }
+            savedScene = draft
+            savedPrompt = prompt
             status = "已保存"
         } catch { status = error.localizedDescription }
+    }
+    func edited() {
+        board.clear()
+        if status != "已保存" || savedPrompt != prompt || savedScene != draft { status = "" }
     }
     var body: some View {
         HStack(alignment:.top) {
@@ -292,8 +300,8 @@ struct SceneSettings: View {
                 }
             }
         }
-        .onChange(of:draft) { board.clear() }
-        .onChange(of:prompt) { board.clear() }
+        .onChange(of:draft) { edited() }
+        .onChange(of:prompt) { edited() }
         .onChange(of:store.value.models) { board.clear() }
         .onDisappear { board.clear() }
         .onAppear { if let scene = store.value.scenes.first(where:{ $0.id == store.value.active }) { select(scene) } }

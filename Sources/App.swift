@@ -95,6 +95,12 @@ import ServiceManagement
             DispatchQueue.main.asyncAfter(deadline:.now()+0.6) {
                 guard self.item.menu != nil, self.panel?.isVisible == true else { exit(1) }
                 self.dismiss()
+                for tab in [0,3] {
+                    self.preferences(tab)
+                    guard self.settings?.isVisible == true,
+                          self.settings?.contentView is NSHostingView<SettingsView> else { exit(1) }
+                    self.settings?.close()
+                }
                 NSApp.terminate(nil)
             }
         } else if !store.value.tried {
@@ -155,7 +161,10 @@ import ServiceManagement
             window.center()
             settings = window
         }
-        if settings?.contentView == nil { settings?.contentView = NSHostingView(rootView:SettingsView(app:self,store:store)) }
+        // A new NSWindow already has an empty NSView. Replace it on first open, too.
+        if let window = settings, !(window.contentView is NSHostingView<SettingsView>) {
+            window.contentView = NSHostingView(rootView:SettingsView(app:self,store:store))
+        }
         if let panel { panel.level = .normal }
         NSApp.activate(ignoringOtherApps:true)
         settings?.makeKeyAndOrderFront(nil)

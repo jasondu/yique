@@ -1,5 +1,6 @@
 import AppKit
 import Translation
+import SwiftUI
 
 extension Regression {
     @MainActor static func testKeys() throws {
@@ -61,6 +62,13 @@ extension Regression {
         defer { defaults.removePersistentDomain(forName:suite); scratch.releaseGlobally() }
         let app = App(defaults:defaults,extractionPasteboard:scratch)
         defer { app.dismiss(); app.cropper.cancel() }
+        for index in [0,2,3,4,1] {
+            app.preferences(index)
+            try await Task.sleep(for:.milliseconds(220))
+            check(app.settings?.contentView is NSHostingView<SettingsView> && app.settings?.isVisible == true &&
+                  app.tab == index,"settings host visible on tab \(index)")
+            app.settings?.close()
+        }
         let screen = NSScreen.main!
         if !AXIsProcessTrusted() {
             for action in [Action.read,.replace] {
