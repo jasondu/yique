@@ -95,12 +95,14 @@ kbd{font-family:inherit}
 .segments button{border:1px solid var(--line);padding:10px 14px;font-size:14px;border-radius:12px;font-weight:550}
 .segments button:hover{border-color:#8bcbbf}
 .segments button[aria-pressed="true"]{background:#e1f5ee;color:#006b5c;border-color:#b7e4db}
+.models{align-items:start}
+.models .story p,.sample-original,.sample-output>div{text-wrap:balance}
 .compare{position:relative;border:1px solid #dce9e7;background:linear-gradient(135deg,#f2fafa,#f4f8f6);padding:32px;border-radius:23px}
 .compare small{display:block;font-size:13px;font-weight:550;color:#526b73;margin-bottom:9px}
 .sample-original{font-size:20px;line-height:1.55;padding:0 6px 22px}
 .sample-output{background:white;box-shadow:0 3px 9px #002f370c;border-radius:14px;padding:21px 23px;font-size:17px;line-height:1.6}
 .sample-output small{color:var(--jade)}
-#alternate{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.sample-output>div+div{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .sample-note{font-size:13px;color:#587577;gap:7px;justify-content:center;margin-top:22px}
 .keys{background:#f3f8f8}
 .text-link{color:var(--jade);width:fit-content;font-weight:580;gap:8px;font-size:15px;line-height:1.5;display:inline-flex}
@@ -233,6 +235,7 @@ code{font-size:13px;user-select:all}
   dialog code{font-size:12px}.command{padding:7px 8px 7px 10px}
 }
 @media(max-width:370px){
+  .models .story h2{font-size:8.8vw}
   .page{padding-inline:12px}.page p{font-size:12px}.tool-icons{gap:3px}.translation{width:92%}
   .tabs button{font-size:13px}.tabs svg{display:none}.button{padding:0 16px}
   .segments{gap:6px}.segments button{font-size:13px;padding-inline:9px}footer>div{gap:12px}

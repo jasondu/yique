@@ -14,8 +14,8 @@
   <meta property="og:image" content="https://jasondu.github.io/yique/assets/lake.webp">
   <link rel="icon" href="./assets/yique.png" type="image/png">
   <link rel="preload" as="image" href="./assets/lake.webp">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./site.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=2cd24f57">
+  <script src="./site.js?v=62312989" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -101,19 +101,35 @@
     <section class="block models" id="models">
       <div class="story">
         <div class="eyebrow">模型与场景</div>
-        <h2>同一句话，<br>换个场景怎么说？</h2>
-        <p>读文档时保留 API 和错误码，回邮件时换成礼貌的表达。给每个场景选好模型和提示词，下次直接切换。</p>
+        <h2>换个场景，<br>换种译法。</h2>
+        <p>读文档时保留术语，回邮件时对比措辞。为每个场景选好模型和提示词，下次一键切换。</p>
         <div class="segments" role="group" aria-label="选择示例翻译场景">
-          <button aria-pressed="true" data-scene="daily">日常翻译</button>
-          <button aria-pressed="false" data-scene="code">技术翻译</button>
-          <button aria-pressed="false" data-scene="mail">商务邮件</button>
+          <button aria-pressed="true" aria-controls="daily">日常翻译</button>
+          <button aria-pressed="false" aria-controls="code">技术翻译</button>
+          <button aria-pressed="false" aria-controls="mail">商务邮件</button>
         </div>
       </div>
       <div class="compare">
-        <div class="sample-original"><small>英文原文</small>We fixed the API timeout (E504). Could you check again?</div>
-        <div class="sample-output" aria-live="polite">
-          <div><small id="model-name">Apple 本地翻译</small><span id="sample-output">API 超时问题（E504）已修复。你能再检查一下吗？</span></div>
-          <div id="alternate" hidden><small>自定义模型</small>API 超时问题（E504）现已解决，烦请再次确认。谢谢！</div>
+        <div aria-live="polite" aria-atomic="true">
+          <div id="daily">
+            <div class="sample-original"><small>英文原文</small><span lang="en">Want to grab coffee tomorrow?</span></div>
+            <div class="sample-output">
+              <div><small>Apple 本地翻译</small>明天一起喝杯咖啡怎么样？</div>
+            </div>
+          </div>
+          <div id="code" hidden>
+            <div class="sample-original"><small>英文原文</small><span lang="en">The API request timed out (E504). Check your connection and try again.</span></div>
+            <div class="sample-output">
+              <div><small>本机模型 · 保留术语和错误码</small>API 请求超时（E504），请检查网络连接后重试。</div>
+            </div>
+          </div>
+          <div id="mail" hidden>
+            <div class="sample-original"><small>英文原文</small><span lang="en">Thank you for your patience. Could you confirm the updated quote in the attachment?</span></div>
+            <div class="sample-output">
+              <div><small>DeepSeek · 正式</small>感谢您的耐心等待，烦请确认附件中的最新报价。</div>
+              <div><small>自定义模型 · 亲切</small>谢谢您耐心等候。最新报价已附在邮件中，麻烦您确认一下。</div>
+            </div>
+          </div>
         </div>
         <div class="sample-note"><svg><use href="#shield"/></svg>示例译文 · 演示不会向模型发送请求</div>
       </div>

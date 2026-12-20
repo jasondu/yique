@@ -63,18 +63,16 @@ tabs.forEach((tab, index) => {
   });
 });
 
-const samples = {
-  daily: ['Apple 本地翻译', 'API 超时问题（E504）已修复。你能再检查一下吗？'],
-  code: ['本机模型 · 保留接口名和错误码', '已修复 API 超时错误（E504）。请重新验证。'],
-  mail: ['DeepSeek · 简洁、礼貌', '我们已修复 API 超时问题（E504），能否请您再验证一下？']
-};
-all('[data-scene]').forEach(button => button.addEventListener('click', () => {
-  const scene = button.dataset.scene;
-  all('[data-scene]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
-  one('#model-name').textContent = samples[scene][0];
-  one('#sample-output').textContent = samples[scene][1];
-  one('#alternate').hidden = scene !== 'mail';
-  animate(one('.sample-output'));
+const scenes = all('#models .segments button');
+scenes.forEach(button => button.addEventListener('click', () => {
+  if (button.getAttribute('aria-pressed') === 'true') return;
+  scenes.forEach(option => {
+    const selected = option === button;
+    const sample = document.getElementById(option.getAttribute('aria-controls'));
+    option.setAttribute('aria-pressed', String(selected));
+    sample.hidden = !selected;
+    if (selected) animate(sample);
+  });
 }));
 
 all('[data-dialog]').forEach(trigger => trigger.addEventListener('click', () => {
