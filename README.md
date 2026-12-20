@@ -1,10 +1,10 @@
 # 译雀 · Yique
 
-[产品官网](https://jasondu.github.io/yique/) · [功能演示](https://jasondu.github.io/yique/#demo) · [常见问题](https://jasondu.github.io/yique/#faq)
+[产品官网](https://yique.wxa.net.cn/) · [功能演示](https://yique.wxa.net.cn/#demo) · [常见问题](https://yique.wxa.net.cn/#faq)
 
 在 Mac 上读到外语，选中就能翻译。遇到选不中的图片，框一下也能读。写消息时，可以在发送前把中文换成英文。
 
-**译雀 v0.1.0** · macOS 15+ · Apple Silicon 优先。提供源码构建，暂不提供公证 DMG。
+**[译雀 v0.1.0](https://github.com/jasondu/yique/releases/tag/v0.1.0)** · macOS 15+ · Apple Silicon 优先。支持 Homebrew 和手动源码构建，暂不提供公证 DMG。
 
 ## 三个最常用的动作
 
@@ -15,6 +15,34 @@
 | 给海外同事回消息 | 按 `⌥ A`，输入中文并回车 | 预览英文，复制后自行发送 |
 
 只想提取文字时按 `⌥ C`，识别成功后直接复制。想在原输入框中替换选区时按 `⌥ R`，首次使用先看预览。以上快捷键为默认值，可在设置中修改。
+
+## 安装
+
+两种方式均在本机编译，需要包含 macOS 15 SDK 的 Apple 命令行工具或 Xcode 16 及以上版本。应用使用本机临时签名，更新后可能需要重新授权。
+
+### Homebrew
+
+已安装 Homebrew 的用户可在终端运行以下命令。
+
+```bash
+brew tap jasondu/yique https://github.com/jasondu/yique &&
+brew install --build-from-source jasondu/yique/yique &&
+open "$(brew --prefix)/opt/yique/Yique.app"
+```
+
+以后可从 `$(brew --prefix)/opt/yique/Yique.app` 打开应用。升级或卸载前先从译雀菜单退出。更新时运行 `brew update` 和 `brew upgrade --build-from-source jasondu/yique/yique`。
+
+### 手动构建
+
+下载 [v0.1.0 源码](https://github.com/jasondu/yique/releases/download/v0.1.0/yique-0.1.0.tar.gz) 和 [SHA256SUMS](https://github.com/jasondu/yique/releases/download/v0.1.0/SHA256SUMS)，在下载目录中执行以下命令。
+
+```bash
+grep '  yique-0.1.0.tar.gz$' SHA256SUMS | shasum -a 256 -c - &&
+tar -xzf yique-0.1.0.tar.gz &&
+cd yique-0.1.0 &&
+bash scripts/build.sh &&
+open dist/Yique.app
+```
 
 ## 第一次打开
 

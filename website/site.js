@@ -93,6 +93,7 @@ all('dialog').forEach(dialog => {
 all('[data-copy]').forEach(button => {
   let timer;
   const label = button.querySelector('span');
+  const idleLabel = label.textContent;
   label.setAttribute('aria-live', 'polite');
   button.addEventListener('click', async () => {
     const source = document.getElementById(button.dataset.copy);
@@ -108,6 +109,6 @@ all('[data-copy]').forEach(button => {
       label.textContent = '请手动复制';
     }
     clearTimeout(timer);
-    timer = setTimeout(() => { label.textContent = '复制'; }, 2100);
+    timer = setTimeout(() => { label.textContent = idleLabel; }, 2100);
   });
 });

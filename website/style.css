@@ -144,6 +144,14 @@ dialog .text-link{margin-left:15px;font-size:14px}
 .guide-list{margin-bottom:0}
 .command{justify-content:space-between;background:#eff7f6;border-radius:10px;padding:8px 10px 8px 15px;gap:6px;margin:16px 0}
 code{font-size:13px;user-select:all}
+#get{width:min(580px,92%)}
+#get h3{font-size:17px;margin:22px 0 6px}
+#get .command{display:block;margin:10px 0;padding:12px 15px}
+.command code{display:block;white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+.command .copy{margin:6px 0 0 auto}
+.install-links{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin-top:14px}
+#get .install-links a{margin:0}
+#get .install-note{font-size:13px;margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .dismiss{height:34px;width:34px;justify-content:center;background:#f2f6f6;border-radius:50%;position:absolute;top:22px;right:22px}
 .dismiss:hover{background:#e6efef}
 @media(max-width:1050px){

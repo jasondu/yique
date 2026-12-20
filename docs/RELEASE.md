@@ -64,7 +64,7 @@ python3 -m http.server 48723 --bind 127.0.0.1 --directory Tests/Fixture/browser
 3. 发布事件启动 Homebrew 工作流，核验已发布源码与清单，渲染 Formula/yique.rb.in 为 Formula/yique.rb。在干净的 macOS runner 上测试源码安装、启动和卸载。存在旧 Formula 时额外测试升级。通过后创建分支和 PR，需在仓库 Actions 设置允许 GitHub Actions 创建 PR。若此选项关闭，检查已推送分支，手动发起审查。重跑可在 main 手动指定已发布标签。
 4. 合并前检查权限、配置保留和访达启动。合并后在 main 手动运行 Homebrew 工作流，指定已发布标签并勾选 `verify_only`，核对公开 tap 与发布摘要，直接从 tap 安装、启动、测试和卸载。该模式不会创建分支或 PR。首页只在独立机器验证后列出安装命令。回滚通过新 PR 恢复上一个版本的 Formula 和校验和。
 
-首个 Release 前没有固定下载和摘要。以下命令用于 Formula 合并后的渠道验收。
+以下命令用于 Formula 合并后的渠道验收。仅在已安装旧版且有可用更新时运行升级命令。
 
 ```sh
 brew tap jasondu/yique https://github.com/jasondu/yique

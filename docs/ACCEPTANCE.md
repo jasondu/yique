@@ -4,7 +4,12 @@
 
 本机为一块 1440 × 900 的 2× 显示器。已运行 65 项核心与回环服务检查、5 项跨进程快捷键检查、7 项 Vision 和钥匙串检查、7 项浮窗检查、22 项桌面检查、27 项编辑器检查和 5 项跨进程截图检查。各组有交叉，不能将检查数量等同于 PRD 场景数。另校验了请求体和精确请求次数、优化构建、临时签名、系统资源、启动和退出。
 
-在独立 macOS 15 runner 上完成 [Homebrew 首次成功演练](https://github.com/jasondu/yique/actions/runs/50587257104) 和 [设置修复后的构建与安装复测](https://github.com/jasondu/yique/actions/runs/50587738807)。后续提交的构建记录见 [Mac 工作流](https://github.com/jasondu/yique/actions/workflows/mac.yml)。仅验证内部包，未创建版本标签或 Release。
+在独立 macOS 15 runner 上完成 [Homebrew 首次成功演练](https://github.com/jasondu/yique/actions/runs/50587257104) 和 [设置修复后的构建与安装复测](https://github.com/jasondu/yique/actions/runs/50587738807)。后续提交的构建记录见 [Mac 工作流](https://github.com/jasondu/yique/actions/workflows/mac.yml)。
+
+## v0.1.0 正式发布
+
+- [GitHub Release](https://github.com/jasondu/yique/releases/tag/v0.1.0) 对应提交 `48765e1`。[标签构建](https://github.com/jasondu/yique/actions/runs/50620786396) 已通过。匿名下载的源码归档与本地标签归档一致，SHA-256 为 `4ecb8a822185a85530fa022668d261ce5e52a1473bf2937b5618796ef2d758e8`。解压后的独立源码构建、签名验证和启动测试均通过。
+- [配方验证](https://github.com/jasondu/yique/actions/runs/50621021082) 后合并 [PR #1](https://github.com/jasondu/yique/pull/1)。[公开 tap 复测](https://github.com/jasondu/yique/actions/runs/50621398304) 在新的 macOS 15 环境中执行，直接从公开 tap 安装，核对版本、资源和签名，运行应用冒烟测试，卸载后检查安装目录无残留。未发布预编译 DMG。
 
 ## 逐项结果
 
@@ -19,7 +24,7 @@
 | A07 | 回环 HTTP 服务返回 401、429、重定向、流中断和超时，取消和不完整内容均不能写入 | 未使用付费服务 |
 | A08 | 两个独立进程完成热键保存和重载。Carbon 实际占键冲突后原键仍占用，停用、退出后可重新注册 | 实体 ⌥D、⌥R、⌥S 已通过。⌥A 和 ⌥C 的功能已测，尚未验证实体按键 |
 | A09 | 本次筛选近 35 分钟 Yique、regression 和 ReplacementFixture 的统一日志输出，共 10,215 行，固定中英例句、Bearer 头及模板变量均为零匹配。设置不保存测试密钥和例句，回环请求只含模型、流式开关和单条文字消息 | 抽查限于本轮时间窗，未读取个人剪贴板内容 |
-| A10 | 临时 tap 源码安装、启动、升级、配置标记保留、签名、资源及卸载成功，卸载后 opt 和 Cellar 无残留 | 用同一源码构造 0.0.0 前版，未验证已发布资产地址、真实前版迁移或公证 DMG |
+| A10 | 正式源码下载、校验、公开 tap 安装、启动、签名、资源及卸载成功。临时 tap 另验升级和配置标记保留 | 用同一源码构造 0.0.0 前版，未验证真实前版迁移或公证 DMG |
 | A11 | 同地址不同模型重载、免密本机服务、固定例句、流式与普通响应均通过 | 未使用真实云密钥 |
 | A12 | 真实钥匙串写入随机测试值，变更地址或删除模型后旧项不可读取。受影响场景可定位，失效时暂停，重新绑定后解析到新模型 | 未使用企业服务 |
 | A13 | 两个真实 AppKit 编辑器连续三次 AX 取词，浮窗依次使用临时模型、新的全局默认、固定模型。三个回环模型各收到一次请求，浮窗未抢焦点 | 第三方系统热键连续划词待测 |
